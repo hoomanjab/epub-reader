@@ -1,0 +1,40 @@
+# ktlint configuration for EpubReader
+# This file provides additional configuration beyond .editorconfig
+# https://github.com/pinterest/ktlint
+
+# Output format for console
+output:
+  - plain
+  - checkstyle: build/reports/ktlint/ktlint-checkstyle.xml
+
+# Include/exclude patterns
+include:
+  - "**/*.kt"
+  - "**/*.kts"
+
+exclude:
+  - "**/build/**"
+  - "**/generated/**"
+  - "**/.gradle/**"
+  - "**/.idea/**"
+  - "**/node_modules/**"
+  - "**/schemas/**"
+
+# Rules to disable (empty = all standard rules enabled)
+# See https://pinterest.github.io/ktlint/latest/rules/
+disabled_rules: []
+
+# EditorConfig integration (uses .editorconfig)
+editorconfig: true
+
+# Experimental rules
+experimental: false
+
+# Verbose output
+verbose: false
+
+# Relative paths in output
+relative: true
+
+# Android mode (follows Android Kotlin style guide)
+android: true

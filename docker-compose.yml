@@ -1,0 +1,153 @@
+version: '3.8'
+
+services:
+  # Builder service for running Gradle tasks
+  builder:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: builder
+    container_name: epubreader-builder
+    volumes:
+      - .:/app
+      - gradle-cache:/opt/gradle
+      - android-sdk:/opt/android-sdk
+    environment:
+      - GRADLE_OPTS=-Dorg.gradle.jvmargs=-Xmx4g -Dorg.gradle.daemon=false -Dorg.gradle.parallel=true
+      - ANDROID_HOME=/opt/android-sdk
+    working_dir: /app
+    command: ["./gradlew", "tasks", "--no-daemon"]
+    profiles:
+      - build
+      - test
+
+  # Builder service for running specific Gradle tasks
+  builder-interactive:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: development
+    container_name: epubreader-dev
+    volumes:
+      - .:/workspace
+      - gradle-cache:/opt/gradle
+      - android-sdk:/opt/android-sdk
+    environment:
+      - GRADLE_OPTS=-Dorg.gradle.jvmargs=-Xmx4g -Dorg.gradle.daemon=false -Dorg.gradle.parallel=true
+      - ANDROID_HOME=/opt/android-sdk
+    working_dir: /workspace
+    stdin_open: true
+    tty: true
+    command: ["/bin/bash"]
+    profiles:
+      - dev
+
+  # Android Emulator for instrumented tests
+  emulator:
+    image: budtmo/docker-android:api-34
+    container_name: epubreader-emulator
+    privileged: true
+    environment:
+      - EMULATOR_DEVICE_TYPE=phone
+      - EMULATOR_AVD_NAME=test-device
+      - EMULATOR_API=34
+      - EMULATOR_ARCH=x86_64
+      - EMULATOR_FORCE_COLD_BOOT=false
+      - EMULATOR_PROP_ro.config.low_ram=false
+      - EMULATOR_PROP_ro.ventank_wwan_speech=false
+      - HW_GPU_MODE=host
+      - HW_GPU_ENABLED=true
+    ports:
+      - "5555:5555"
+      - "6080:6080"
+    volumes:
+      - android-emulator-data:/home/androidusr/android-data
+    healthcheck:
+      test: ["CMD", "adb", "devices"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+    profiles:
+      - test
+      - instrumented
+
+  # Test runner that connects to emulator
+  test-runner:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: builder
+    container_name: epubreader-test-runner
+    volumes:
+      - .:/app
+      - gradle-cache:/opt/gradle
+      - android-sdk:/opt/android-sdk
+    environment:
+      - GRADLE_OPTS=-Dorg.gradle.jvmargs=-Xmx4g -Dorg.gradle.daemon=false -Dorg.gradle.parallel=true
+      - ANDROID_HOME=/opt/android-sdk
+      - ADB_HOST=emulator
+    working_dir: /app
+    depends_on:
+      emulator:
+        condition: service_healthy
+    command: >
+      sh -c "
+        adb connect emulator:5555 &&
+        adb wait-for-device shell 'while [[ -z \$(getprop sys.boot_completed) ]]; do sleep 1; done' &&
+        ./gradlew connectedAndroidTest --no-daemon --stacktrace
+      "
+    profiles:
+      - instrumented
+
+  # Lint runner
+  lint-runner:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: builder
+    container_name: epubreader-lint
+    volumes:
+      - .:/app
+      - gradle-cache:/opt/gradle
+      - android-sdk:/opt/android-sdk
+    environment:
+      - GRADLE_OPTS=-Dorg.gradle.jvmargs=-Xmx4g -Dorg.gradle.daemon=false -Dorg.gradle.parallel=true
+      - ANDROID_HOME=/opt/android-sdk
+    working_dir: /app
+    command: ["./gradlew", "ktlintCheck", "detekt", "--no-daemon"]
+    profiles:
+      - lint
+
+  # Release builder (for local release builds)
+  release-builder:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: builder
+    container_name: epubreader-release-builder
+    volumes:
+      - .:/app
+      - gradle-cache:/opt/gradle
+      - android-sdk:/opt/android-sdk
+      - ./app/release.keystore:/app/app/release.keystore:ro
+      - ./app/keystore.properties:/app/app/keystore.properties:ro
+    environment:
+      - GRADLE_OPTS=-Dorg.gradle.jvmargs=-Xmx4g -Dorg.gradle.daemon=false -Dorg.gradle.parallel=true
+      - ANDROID_HOME=/opt/android-sdk
+    working_dir: /app
+    command: ["./gradlew", "bundleRelease", "assembleRelease", "--no-daemon", "--stacktrace"]
+    profiles:
+      - release
+
+volumes:
+  gradle-cache:
+    driver: local
+  android-sdk:
+    driver: local
+  android-emulator-data:
+    driver: local
+
+networks:
+  default:
+    name: epubreader-network

@@ -1,0 +1,118 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    
+    <!-- Background circle -->
+    <path
+        android:fillColor="#6366F1"
+        android:pathData="M54,0C24.3,0 0,24.3 0,54s24.3,54 54,54 54,-24.3 54,-54S83.7,0 54,0z"/>
+    
+    <!-- Gradient overlay -->
+    <path
+        android:fillType="evenOdd"
+        android:pathData="M54,0C24.3,0 0,24.3 0,54s24.3,54 54,54 54,-24.3 54,-54S83.7,0 54,0z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="0"
+                android:startY="0"
+                android:endX="108"
+                android:endY="108"
+                android:startColor="#6366F1"
+                android:centerColor="#8B5CF6"
+                android:endColor="#EC4899"/>
+        </aapt:attr>
+    </path>
+    
+    <!-- Book shape -->
+    <group
+        android:translateX="18"
+        android:translateY="12">
+        
+        <!-- Book back cover -->
+        <path
+            android:fillColor="#1E1E2E"
+            android:pathData="M0,0 L72,0 L76,4 L76,72 L0,72 L0,4 Z"/>
+        
+        <!-- Book spine -->
+        <path
+            android:fillColor="#374151"
+            android:pathData="M72,0 L76,4 L76,72 L72,68 Z"/>
+        
+        <!-- Book accent on spine -->
+        <path
+            android:fillColor="#22D3EE"
+            android:pathData="M72,0 L76,4 L76,24 L72,20 Z"/>
+        
+        <!-- Book pages (rear) -->
+        <path
+            android:fillColor="#F3F4F6"
+            android:pathData="M2,2 L68,2 L68,68 L2,68 Z"/>
+        
+        <!-- Book front cover -->
+        <path
+            android:fillColor="#FFFFFF"
+            android:strokeColor="#E5E7EB"
+            android:strokeWidth="0.5"
+            android:pathData="M0,0 L72,0 L72,68 L0,72 Z"/>
+        
+        <!-- E-reader screen on cover -->
+        <path
+            android:fillColor="#0F172A"
+            android:pathData="M7,7 L58,7 L58,39 L7,39 Z"/>
+        <path
+            android:strokeColor="#334155"
+            android:strokeWidth="1"
+            android:pathData="M7,7 L58,7 L58,39 L7,39 Z"/>
+        
+        <!-- E-ink lines -->
+        <path
+            android:fillColor="#64748B"
+            android:fillAlpha="0.7"
+            android:pathData="M10,12 L40,12 L40,15 L10,15 Z"/>
+        <path
+            android:fillColor="#64748B"
+            android:fillAlpha="0.7"
+            android:pathData="M10,18 L52,18 L52,21 L10,21 Z"/>
+        <path
+            android:fillColor="#64748B"
+            android:fillAlpha="0.7"
+            android:pathData="M10,24 L48,24 L48,27 L10,27 Z"/>
+        <path
+            android:fillColor="#64748B"
+            android:fillAlpha="0.7"
+            android:pathData="M10,30 L52,30 L52,33 L10,33 Z"/>
+        <path
+            android:fillColor="#64748B"
+            android:fillAlpha="0.7"
+            android:pathData="M10,36 L35,36 L35,39 L10,39 Z"/>
+        
+        <!-- Highlight on screen -->
+        <path
+            android:fillColor="#22D3EE"
+            android:fillAlpha="0.2"
+            android:pathData="M10,18 L52,18 L52,33 L10,33 Z"/>
+        
+        <!-- Title text area -->
+        <path
+            android:fillColor="#1E293B"
+            android:pathData="M15,47 L48,47 L48,52 L15,52 Z"/>
+        
+        <!-- Page edges -->
+        <path
+            android:fillColor="#D1D5DB"
+            android:fillAlpha="0.6"
+            android:pathData="M70,5 L71,5 L71,63 L70,63 Z"/>
+        <path
+            android:fillColor="#D1D5DB"
+            android:fillAlpha="0.6"
+            android:pathData="M67,5 L68,5 L68,63 L67,63 Z"/>
+        <path
+            android:fillColor="#D1D5DB"
+            android:fillAlpha="0.6"
+            android:pathData="M64,5 L65,5 L65,63 L64,63 Z"/>
+    </group>
+    
+</vector>

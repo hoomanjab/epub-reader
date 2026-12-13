@@ -1,0 +1,281 @@
+# =============================================================================
+# GRADLE
+# =============================================================================
+.gradle/
+build/
+*/build/
+!/gradle/wrapper/gradle-wrapper.jar
+
+# Gradle Wrapper
+gradle-wrapper.properties
+
+# =============================================================================
+# LOCAL CONFIGURATION
+# =============================================================================
+local.properties
+local.properties.backup
+
+# =============================================================================
+# IDE
+# =============================================================================
+# Android Studio
+.idea/
+*.iml
+*.ipr
+*.iws
+
+# IntelliJ
+out/
+*.iml
+
+# VS Code
+.vscode/
+*.code-workspace
+
+# Eclipse
+.project
+.classpath
+.settings/
+
+# NetBeans
+nbproject/
+*.nbattrs
+
+# =============================================================================
+# OS
+# =============================================================================
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+Icon
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# Linux
+*~
+.fuse_hidden*
+
+# Windows
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+
+# =============================================================================
+# ANDROID
+# =============================================================================
+# Build outputs
+*.apk
+*.ap_
+*.aab
+*.aar
+*.so
+*.dex
+*.class
+*.o
+*.obj
+
+# Generated files
+ gen/
+ */gen/
+ apt_generated/
+ */apt_generated/
+
+# Renderscript
+rs/
+*/rs/
+
+# Proguard
+proguard/
+/proguard/
+*.pro
+
+# Lint
+lint/
+*/lint/
+lint-results*.xml
+
+# Test reports
+test-results/
+*/test-results/
+***/*test*/report/
+***/*test*/coverage/
+
+# Jacoco
+*.exec
+jacoco/
+
+# Android Profiler
+*.hprof
+
+# Keystore files (never commit!)
+*.keystore
+*.jks
+keystore.properties
+
+# =============================================================================
+# KOTLIN
+# =============================================================================
+# Compiler
+.kotlin/
+*/build/kotlin/
+
+# Multiplatform
+build/kotlin-mpp/
+
+# =============================================================================
+# DEPENDENCIES & CACHES
+# =============================================================================
+# Maven
+.m2/
+
+# Gradle caches
+~/.gradle/caches/
+~/.gradle/daemon/
+~/.gradle/native/
+~/.gradle/wrapper/dists/
+
+# Kotlin caches
+~/.kotlin/
+~/.konan/
+
+# Node (if using)
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# =============================================================================
+# DOCKER
+# =============================================================================
+.dockerignore
+docker-compose.override.yml
+.docker/
+
+# =============================================================================
+# RELEASE & SIGNING
+# =============================================================================
+# Release artifacts
+release/
+dist/
+*.release
+
+# Signing configs (already covered above but explicit)
+signing.properties
+*.keystore
+*.jks
+
+# =============================================================================
+# TESTS & COVERAGE
+# =============================================================================
+# Unit test reports
+*/build/reports/tests/
+*/build/test-results/
+
+# Instrumented test reports
+*/build/reports/androidTests/
+*/build/outputs/androidTest-results/
+
+# Coverage
+*/build/reports/jacoco/
+*.ec
+*.exec
+
+# =============================================================================
+# TEMP & LOG FILES
+# =============================================================================
+*.log
+*.tmp
+*.temp
+*.bak
+*.swp
+*.swo
+*~
+
+# Crashlytics/Firebase (if used)
+firebase_crashlytics_build_id.txt
+
+# =============================================================================
+# GENERATED CODE
+# =============================================================================
+# KSP/Annotation Processing
+build/generated/
+*/build/generated/
+build/generated/ksp/
+*/build/generated/ksp/
+
+# Room
+schemas/
+*/schemas/
+
+# Serialization
+*/build/generated/serialization/
+
+# =============================================================================
+# SECRETS & CREDENTIALS
+# =============================================================================
+# Never commit these!
+*.pem
+*.p12
+*.pfx
+*.key
+*.crt
+*.cer
+*.der
+id_rsa*
+id_ed25519*
+*.pem
+secrets.*
+*.secret
+*.secrets
+
+# Environment files
+.env
+.env.local
+.env.*.local
+.local.env
+
+# =============================================================================
+# MISC
+# =============================================================================
+# Backup files
+*.backup
+*.orig
+
+# Patch files
+*.patch
+*.diff
+
+# Documentation build
+docs/_build/
+site/
+
+# =============================================================================
+# PROJECT SPECIFIC
+# =============================================================================
+# EpubReader specific
+app/release.keystore
+app/keystore.properties
+*.epub
+sample-epubs/
+
+# Screenshots (add to docs/ or .github/ instead)
+*.png
+*.jpg
+*.jpeg
+!/docs/screenshots/*.png
+!/docs/screenshots/*.jpg
+!/.github/*.png
+!/.github/*.jpg
+
+# =============================================================================
+# EXCEPTIONS - Files that SHOULD be committed
+# =============================================================================
+!gradle/wrapper/gradle-wrapper.jar
+!gradle/wrapper/gradle-wrapper.properties
+!**/proguard-rules.pro
+!**/consumer-proguard-rules.pro

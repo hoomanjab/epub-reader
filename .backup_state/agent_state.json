@@ -1,0 +1,117 @@
+{
+  "current_step": null,
+  "completed_steps": [],
+  "pending_steps": [],
+  "last_snapshot_id": "auto_20261214_025554_abd2f400",
+  "project_context": {},
+  "agent_messages": [
+    {
+      "from": "auto_backup",
+      "to": "main_agent",
+      "type": "auto_snapshot_created",
+      "timestamp": "2026-12-14T02:44:29.178001",
+      "payload": {
+        "snapshot_id": "auto_20261214_024429_f166cc96",
+        "step": "Auto-snapshot #1 (daemon_start)",
+        "message": "🤖 Auto-snapshot created: auto_20261214_024429_f166cc96",
+        "trigger": "daemon_start"
+      }
+    },
+    {
+      "from": "auto_backup",
+      "to": "main_agent",
+      "type": "auto_snapshot_created",
+      "timestamp": "2026-12-14T02:45:07.320719",
+      "payload": {
+        "snapshot_id": "auto_20261214_024507_4a2feffb",
+        "step": "Auto-snapshot #2 (trigger:baseline_00)",
+        "message": "🤖 Auto-snapshot created: auto_20261214_024507_4a2feffb",
+        "trigger": "trigger:baseline_00"
+      }
+    },
+    {
+      "from": "auto_backup",
+      "to": "main_agent",
+      "type": "auto_snapshot_created",
+      "timestamp": "2026-12-14T02:45:54.074532",
+      "payload": {
+        "snapshot_id": "auto_20261214_024553_40d3fe5a",
+        "step": "Auto-snapshot #1 (daemon_start)",
+        "message": "🤖 Auto-snapshot created: auto_20261214_024553_40d3fe5a",
+        "trigger": "daemon_start"
+      }
+    },
+    {
+      "from": "auto_backup",
+      "to": "main_agent",
+      "type": "auto_snapshot_created",
+      "timestamp": "2026-12-14T02:46:57.183250",
+      "payload": {
+        "snapshot_id": "auto_20261214_024657_c5be501d",
+        "step": "Auto-snapshot #2 (trigger:baseline_01)",
+        "message": "🤖 Auto-snapshot created: auto_20261214_024657_c5be501d",
+        "trigger": "trigger:baseline_01"
+      }
+    },
+    {
+      "from": "auto_backup",
+      "to": "main_agent",
+      "type": "auto_snapshot_created",
+      "timestamp": "2026-12-14T02:47:54.305907",
+      "payload": {
+        "snapshot_id": "auto_20261214_024754_1a54bbf1",
+        "step": "Auto-snapshot #3 (interval)",
+        "message": "🤖 Auto-snapshot created: auto_20261214_024754_1a54bbf1",
+        "trigger": "interval"
+      }
+    },
+    {
+      "from": "auto_backup",
+      "to": "main_agent",
+      "type": "auto_snapshot_created",
+      "timestamp": "2026-12-14T02:49:54.431720",
+      "payload": {
+        "snapshot_id": "auto_20261214_024954_514426d0",
+        "step": "Auto-snapshot #4 (interval)",
+        "message": "🤖 Auto-snapshot created: auto_20261214_024954_514426d0",
+        "trigger": "interval"
+      }
+    },
+    {
+      "from": "auto_backup",
+      "to": "main_agent",
+      "type": "auto_snapshot_created",
+      "timestamp": "2026-12-14T02:51:54.550449",
+      "payload": {
+        "snapshot_id": "auto_20261214_025154_b6fe4c5b",
+        "step": "Auto-snapshot #5 (interval)",
+        "message": "🤖 Auto-snapshot created: auto_20261214_025154_b6fe4c5b",
+        "trigger": "interval"
+      }
+    },
+    {
+      "from": "auto_backup",
+      "to": "main_agent",
+      "type": "auto_snapshot_created",
+      "timestamp": "2026-12-14T02:53:54.670885",
+      "payload": {
+        "snapshot_id": "auto_20261214_025354_8490fa51",
+        "step": "Auto-snapshot #6 (interval)",
+        "message": "🤖 Auto-snapshot created: auto_20261214_025354_8490fa51",
+        "trigger": "interval"
+      }
+    },
+    {
+      "from": "auto_backup",
+      "to": "main_agent",
+      "type": "auto_snapshot_created",
+      "timestamp": "2026-12-14T02:55:54.783728",
+      "payload": {
+        "snapshot_id": "auto_20261214_025554_abd2f400",
+        "step": "Auto-snapshot #7 (interval)",
+        "message": "🤖 Auto-snapshot created: auto_20261214_025554_abd2f400",
+        "trigger": "interval"
+      }
+    }
+  ]
+}

@@ -1,0 +1,331 @@
+# Detekt configuration for EpubReader
+# Based on recommended config with project-specific adjustments
+
+build:
+  maxIssues: 0
+  weights:
+    # Complexity
+    ComplexCondition: 2
+    ComplexInterface: 4
+    ComplexMethod: 3
+    LabeledExpression: 2
+    LargeClass: 9
+    LongMethod: 5
+    LongParameterList: 4
+    MethodOverloading: 3
+    NestedBlockDepth: 2
+    NestedScopesFunctionCount: 2
+    TooManyFunctions: 5
+    # Style
+    ForbiddenComment: 1
+    ForbiddenImport: 2
+    ForbiddenVoid: 3
+    MagicNumber: 3
+    MandatoryBracesIfStatements: 2
+    MaxLineLength: 2
+    MayBeConst: 2
+    ReturnCount: 3
+    SpreadOperator: 2
+    ThrowsCount: 3
+    UndocumentedPublicClass: 3
+    UndocumentedPublicFunction: 3
+    UnnecessaryAbstractClass: 2
+    UnusedPrivateClass: 2
+    UnusedPrivateMember: 2
+    UtilityClassWithPublicConstructor: 3
+    WildcardImport: 3
+    # Comments
+    CommentOverPrivateFunction: 2
+    CommentOverPrivateProperty: 2
+    EndOfSentenceFormat: 1
+    OverridingDeprecated: 2
+    # Exceptions
+    ExceptionRaisedInUnexpectedLocation: 3
+    NotImplementedDeclaration: 2
+    PrintStackTrace: 3
+    ReturnFromFinally: 2
+    SwallowedException: 3
+    ThrowingExceptionFromFinally: 2
+    ThrowingExceptionsWithoutMessageOrCause: 2
+    ThrowingNewInstanceOfSameException: 2
+    TryWithIdenticalCatchBlocks: 2
+    # Potential Bugs
+    ArrayIndexOutOfBounds: 3
+    FloatComparison: 3
+    InvalidRange: 3
+    MapGetWithNotNullAssertionOperator: 3
+    NullPointerException: 3
+    UnreachableCode: 3
+    UnsafeCallOnNullableType: 3
+    UnsafeCast: 3
+    # Performance
+    ArrayPrimitive: 2
+    ForEachOnRange: 2
+    IteratorNotUsed: 2
+    StringConcatenation: 2
+    # Additional
+    CompanionObjectNames: 2
+    DispatchersMain: 2
+    ExceptionRaisedInCoroutine: 2
+    ForbiddenPublicDataClass: 2
+    FunctionOnlyReturningConstant: 2
+    FunctionParameterNaming: 2
+    ImplicitBooleanNotInCondition: 2
+    InappropriateMismatchException: 2
+    KeyExtractorLambdaParameterReuse: 2
+    LateInit: 2
+    MandateEqualsHashCode: 2
+    NestedClassesVisibility: 2
+    NonThreadSafeConfiguration: 2
+    ObjectLiteralUsingDefaultNames: 2
+    OverloadedFunctionsSimilarBehavior: 2
+    ParameterMustBeExplicitlyTyped: 2
+    PropertyTypeExplicit: 2
+    RedundantExplicitType: 2
+    RedundantHigherOrderFunctionUsage: 2
+    RedundantIfExpression: 2
+    RedundantSAMFunctionParameterType: 2
+    RedundantSecondaryConstructor: 2
+    RedundantVisibilityModifierRule: 2
+    ReplaceSetOrMapWithMutatingCall: 2
+    SClassArePrintFunctions: 2
+    SuspendedFunctionCanBeInline: 2
+    TooGenericExceptionCaught: 2
+    TooManyDynamicTags: 2
+    TrailingCommaOnCallSite: 2
+    UnnecessaryAnnotationUseSiteTarget: 2
+    UnnecessaryApply: 2
+    UnnecessaryInheritance: 2
+    UnnecessaryLet: 2
+    UnnecessaryNotNullCheck: 2
+    UnnecessaryNotNullCheckOrElse: 2
+    UnnecessarySafeCall: 2
+    UnnecessaryToString: 2
+    UnsafeCollectionMutation: 2
+    UnsafeCollectionMutationWhenReporting: 2
+    UnusedImplicitParameterName: 2
+    UnusedUnaryOperator: 2
+    UseArrayLiteralsInAnnotations: 2
+    UseCheckNotNull: 2
+    UseDataClass: 2
+    UseIsNullOrEmpty: 2
+    UseRequire: 2
+    UseStandardProperty: 2
+    UselessCallOnNotNull: 2
+    UselessPostfixExpression: 2
+    UselessStringEquals: 2
+
+config:
+  validation: true
+  warnsAsErrors: false
+
+# Formatting rules
+Formatting:
+  active: true
+  autoCorrect: true
+  indentation: 4
+  continuationIndent: 8
+  noMultiSpaces: true
+  noTrailingSpaces: true
+  noSemicolons: true
+  spacing:
+    chordedExpressions: true
+    keyword: true
+    operators: true
+  braces:
+    entriesThreshold: 1
+    allowTrailingComma: true
+
+# Style rules
+Style:
+  wildCardImport:
+    active: true
+    excludeImports:
+      - 'androidx.compose.*'
+      - 'kotlinx.coroutines.*'
+      - 'org.junit.*'
+  maxLineLength:
+    active: true
+    maxLineLength: 120
+    excludePackageStatements: true
+    excludeImportStatements: true
+    excludeCommentStatements: false
+  magicNumber:
+    active: true
+    ignoreNumbers: "-1, 0, 1, 2, 10, 100, 1000"
+    ignorePropertyDeclaration: true
+    ignoreLocalVariableDeclaration: true
+    ignoreConstantDeclaration: true
+    ignoreCompanionObjectPropertyDeclaration: true
+    ignoreAnnotation: true
+    ignoreNamedArgument: true
+    ignoreEnumDeclaration: true
+  utilityClassWithPublicConstructor:
+    active: true
+    allowedClassNames: ["Test", "TestCase", "TestSuite"]
+  forbiddenComment:
+    active: true
+    values:
+      - "TODO:"
+      - "FIXME:"
+      - "STOPSHIP:"
+  forbiddenImport:
+    active: true
+    imports:
+      - "kotlinx.coroutines.DelayKt.delay"
+      - "kotlinx.coroutines.yield"
+  returnCount:
+    active: true
+    max: 5
+    excludedFunctions: "equals, hashCode, toString"
+  throwsCount:
+    active: true
+    max: 3
+  mandatoryBracesIfStatements:
+    active: true
+  spreadOperator:
+    active: true
+  undocumentedPublicClass:
+    active: true
+    allowWhenAnnotated: ["io.ktor.util.KtorExperimentalAPI"]
+    excludeConstructors: true
+  undocumentedPublicFunction:
+    active: true
+    allowWhenAnnotated: ["io.ktor.util.KtorExperimentalAPI"]
+    excludeFunctionsNames: ["main", "setup", "teardown", "beforeEach", "afterEach", "test", "Test"]
+    excludeOverride: true
+  unusedPrivateMember:
+    active: true
+    allowedNames: ["_", "ignored", "unused"]
+    ignoreOverridden: true
+  unusedPrivateClass:
+    active: true
+
+# Complexity rules
+Complexity:
+  complexCondition:
+    active: true
+    threshold: 4
+  complexMethod:
+    active: true
+    threshold: 10
+    ignoreSingleWhenExpression: true
+    ignoreSimpleWhenEntries: true
+  longMethod:
+    active: true
+    threshold: 60
+  longParameterList:
+    active: true
+    threshold: 6
+    ignoreDefaultValues: true
+    ignoreDataClass: true
+    ignoreNamedArgs: true
+  nestedBlockDepth:
+    active: true
+    threshold: 4
+  tooManyFunctions:
+    active: true
+    thresholdInFiles: 11
+    thresholdInClasses: 11
+    thresholdInInterfaces: 11
+    thresholdInObjects: 11
+    thresholdInEnums: 11
+    ignoreDeprecated: false
+    ignorePrivate: false
+    ignoreOverride: false
+
+# Exceptions rules
+Exceptions:
+  exceptionRaisedInUnexpectedLocation:
+    active: true
+    methodNames: ["toString", "hashCode", "equals", "finalize"]
+  notImplementedDeclaration:
+    active: true
+  printStackTrace:
+    active: true
+  returnFromFinally:
+    active: true
+  swallowedException:
+    active: true
+    ignoredExceptionTypes: []
+    allowedExceptionNameRegex: "^(ignored|expected).*"
+  throwingExceptionFromFinally:
+    active: true
+  throwingExceptionsWithoutMessageOrCause:
+    active: true
+  throwingNewInstanceOfSameException:
+    active: true
+  tryWithIdenticalCatchBlocks:
+    active: true
+
+# Potential Bugs
+PotentialBugs:
+  arrayIndexOutOfBounds:
+    active: true
+  floatComparison:
+    active: true
+  invalidRange:
+    active: true
+  mapGetWithNotNullAssertionOperator:
+    active: true
+  nullPointerException:
+    active: true
+  unreachableCode:
+    active: true
+  unsafeCallOnNullableType:
+    active: true
+  unsafeCast:
+    active: true
+
+# Performance rules
+Performance:
+  arrayPrimitive:
+    active: true
+  forEachOnRange:
+    active: true
+  iteratorNotUsed:
+    active: true
+  stringConcatenation:
+    active: true
+
+# Additional rules
+Naming:
+  companionObjectNames:
+    active: true
+    allowedNames: ["INSTANCE", "Factory", "Companion"]
+  functionParameterNaming:
+    active: true
+    allowedNames: ["_", "it", "id", "id_"]
+    excludedFunctions: ".*"
+  propertyTypeExplicit:
+    active: true
+    ignoreOverride: false
+    ignoreAnnotated: ["Inject", "Provides", "JvmField", "Volatile", "Transient", "Companion", "Delegate"]
+  redundantVisibilityModifierRule:
+    active: true
+
+# Compose specific rules
+Compose:
+  ComposeApi():
+    active: true
+  RememberObserver():
+    active: true
+  SideEffect():
+    active: true
+
+# Exclude generated code and test files
+excludes:
+  - ".*/build/.*"
+  - ".*/generated/.*"
+  - ".*/injected/.*"
+  - ".*/composeRes/.*"
+  - ".*/node_modules/.*"
+  - ".*/resources/.*"
+  - ".*/test/.*"
+  - ".*/androidTest/.*"
+  - ".*/commonTest/.*"
+  - ".*/jvmTest/.*"
+  - ".*/Test.kt"
+  - ".*Test.kt"
+  - ".*/*Test.kt"
+  - ".*/*TestCase.kt"

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<baseline>
+    <!--
+      Baseline file for detekt.
+      Run `./gradlew detektBaseline` to generate/update this file.
+      This file suppresses existing issues so detekt only reports new issues.
+    -->
+</baseline>

@@ -1,0 +1,464 @@
+package com.epubreader.data.repository
+
+import com.epubreader.core.domain.*
+import com.epubreader.data.db.*
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.tasks.await
+import javax.inject.Inject
+import javax.inject.Singleton
+
+@Singleton
+class BookRepositoryImpl @Inject constructor(
+    private val bookDao: BookDao,
+    private val annotationDao: AnnotationDao,
+    private val bookmarkDao: BookmarkDao
+) : BookRepository {
+
+    override suspend fun getAllBooks(filter: LibraryFilter = LibraryFilter()): Result<List<Book>> {
+        return try {
+            val books = bookDao.getAllBooks().first().map { it.toDomain() }
+            Result.Success(applyFilter(books, filter))
+        } catch (e: Exception) {
+            Result.Failure(e)
+        }
+    }
+
+    override suspend fun getBookById(id: String): Result<Book?> {
+        return try {
+            val bookEntity = bookDao.getBookById(id).first()
+            if (bookEntity == null) return Result.Success(null)
+            
+            // Load annotations and bookmarks separately
+            val annotations = annotationDao.getAnnotationsForBook(id).first().map { it.toDomain() }
+            val bookmarks = bookmarkDao.getBookmarksForBook(id).first().map { it.toDomain() }
+            
+            val book = bookEntity.toDomain().copy(
+                annotations = annotations,
+                bookmarks = bookmarks
+            )
+            Result.Success(book)
+        } catch (e: Exception) {
+            Result.Failure(e)
+        }
+    }
+
+    override suspend fun insertBook(book: Book): Result<Unit> {
+        return try {
+            bookDao.insertBook(BookEntity.fromDomain(book))
+            // Insert annotations if any
+            if (book.annotations.isNotEmpty()) {
+                annotationDao.insertAnnotations(book.annotations.map { AnnotationEntity.fromDomain(it) })
+            }
+            // Insert bookmarks if any
+            if (book.bookmarks.isNotEmpty()) {
+                bookmarkDao.insertBookmarks(book.bookmarks.map { BookmarkEntity.fromDomain(it) })
+            }
+            Result.Success(Unit)
+        } catch (e: Exception) {
+            Result.Failure(e)
+        }
+    }
+
+    override suspend fun updateBook(book: Book): Result<Unit> {
+        return try {
+            bookDao.updateBook(BookEntity.fromDomain(book))
+            // Note: annotations and bookmarks are managed separately via their repositories
+            Result.Success(Unit)
+        } catch (e: Exception) {
+            Result.Failure(e)
+        }
+    }
+
+    override suspend fun deleteBook(id: String): Result<Unit> {
+        return try {
+            // Foreign key cascade will delete annotations and bookmarks
+            bookDao.deleteBookById(id)
+            Result.Success(Unit)
+        } catch (e: Exception) {
+            Result.Failure(e)
+        }
+    }
+
+    override suspend fun deleteAllBooks(): Result<Unit> {
+        return try {
+            bookDao.deleteAllBooks()
+            // Annotations and bookmarks will be cascade deleted
+            Result.Success(Unit)
+        } catch (e: Exception) {
+            Result.Failure(e)
+        }
+    }
+
+    override suspend fun getBooksByIds(ids: List<String>): Result<List<Book>> {
+        return try {
+            val bookEntities = bookDao.getBooksByIds(ids)
+            val books = bookEntities.map { entity ->
+                val annotations = annotationDao.getAnnotationsForBook(entity.id).first().map { it.toDomain() }
+                val bookmarks = bookmarkDao.getBookmarksForBook(entity.id).first().map { it.toDomain() }
+                entity.toDomain().copy(annotations = annotations, bookmarks = bookmarks)
+            }
+            Result.Success(books)
+        } catch (e: Exception) {
+            Result.Failure(e)
+        }
+    }
+
+    override fun observeBooks(filter: LibraryFilter = LibraryFilter()): Flow<List<Book>> {
+        return bookDao.getAllBooks()
+            .map { books ->
+                val domainBooks = books.map { it.toDomain() }
+                applyFilter(domainBooks, filter)
+            }
+    }
+
+    override fun observeBook(id: String): Flow<Book?> {
+        return bookDao.getBookById(id).map { it?.toDomain() }
+            .flatMapLatest { book ->
+                if (book == null) return@flatMapLatest kotlinx.coroutines.flow.flowOf(null)
+                
+                val annotationsFlow = annotationDao.getAnnotationsForBook(id)
+                    .map { it.map { it.toDomain() } }
+                val bookmarksFlow = bookmarkDao.getBookmarksForBook(id)
+                    .map { it.map { it.toDomain() } }
+                
+                kotlinx.coroutines.flow.combine(annotationsFlow, bookmarksFlow) { annotations, bookmarks ->
+                    book?.copy(annotations = annotations, bookmarks = bookmarks)
+                }
+            }
+    }
+
+    override suspend fun searchBooks(query: String): Result<List<Book>> {
+        return try {
+            val books = bookDao.searchBooks(query).first().map { it.toDomain() }
+            Result.Success(books)
+        } catch (e: Exception) {
+            Result.Failure(e)
+        }
+    }
+
+    override suspend fun getRecentBooks(limit: Int = 10): Result<List<Book>> {
+        return try {
+            val books = bookDao.getRecentBooks(limit).first().map { it.toDomain() }
+            Result.Success(books)
+        } catch (e: Exception) {
+            Result.Failure(e)
+        }
+    }
+
+    override suspend fun getFavoriteBooks(): Result<List<Book>> {
+        return try {
+            val books = bookDao.getFavoriteBooks().first().map { it.toDomain() }
+            Result.Success(books)
+        } catch (e: Exception) {
+            Result.Failure(e)
+        }
+    }
+
+    override suspend fun getBooksByTag(tag: String): Result<List<Book>> {
+        return try {
+            val books = bookDao.getBooksByTag(tag).first().map { it.toDomain() }
+            Result.Success(books)
+        } catch (e: Exception) {
+            Result.Failure(e)
+        }
+    }
+
+    override suspend fun getBooksByAuthor(author: String): Result<List<Book>> {
+        return try {
+            val books = bookDao.getBooksByAuthor(author).first().map { it.toDomain() }
+            Result.Success(books)
+        } catch (e: Exception) {
+            Result.Failure(e)
+        }
+    }
+
+    override suspend fun getBooksBySeries(series: String): Result<List<Book>> {
+        return try {
+            val books = bookDao.getBooksBySeries(series).first().map { it.toDomain() }
+            Result.Success(books)
+        } catch (e: Exception) {
+            Result.Failure(e)
+        }
+    }
+
+    // New methods
+    override suspend fun getUnreadBooks(limit: Int = 10): Result<List<Book>> {
+        return try {
+            val books = bookDao.getUnreadBooks(limit).first().map { it.toDomain() }
+            Result.Success(books)
+        } catch (e: Exception) {
+            Result.Failure(e)
+        }
+    }
+
+    override suspend fun getFinishedBooks(limit: Int = 10): Result<List<Book>> {
+        return try {
+            val books = bookDao.getFinishedBooks(limit).first().map { it.toDomain() }
+            Result.Success(books)
+        } catch (e: Exception) {
+            Result.Failure(e)
+        }
+    }
+
+    override suspend fun getBooksPaginated(limit: Int, offset: Int): Result<List<Book>> {
+        return try {
+            val books = bookDao.getBooksPaginated(limit, offset).first().map { it.toDomain() }
+            Result.Success(books)
+        } catch (e: Exception) {
+            Result.Failure(e)
+        }
+    }
+
+    override suspend fun getBookCount(): Result<Int> {
+        return try {
+            val count = bookDao.getBookCount()
+            Result.Success(count)
+        } catch (e: Exception) {
+            Result.Failure(e)
+        }
+    }
+
+    override suspend fun getFavoriteBookCount(): Result<Int> {
+        return try {
+            val count = bookDao.getFavoriteBookCount()
+            Result.Success(count)
+        } catch (e: Exception) {
+            Result.Failure(e)
+        }
+    }
+
+    override suspend fun updateReadingProgress(
+        bookId: String,
+        progress: Float,
+        chapterIndex: Int,
+        positionInChapter: Float
+    ): Result<Unit> {
+        return try {
+            bookDao.updateReadingProgress(
+                bookId,
+                progress.coerceIn(0f, 1f),
+                chapterIndex,
+                positionInChapter.coerceIn(0f, 1f),
+                System.currentTimeMillis()
+            )
+            Result.Success(Unit)
+        } catch (e: Exception) {
+            Result.Failure(e)
+        }
+    }
+
+    private fun applyFilter(books: List<Book>, filter: LibraryFilter): List<Book> {
+        return books.filter { book ->
+            val matchesQuery = filter.query.isEmpty() ||
+                book.title.contains(filter.query, ignoreCase = true) ||
+                book.author.contains(filter.query, ignoreCase = true) ||
+                book.tags.any { it.contains(filter.query, ignoreCase = true) }
+
+            val matchesTags = filter.tags.isEmpty() || filter.tags.any { tag -> book.tags.contains(tag, ignoreCase = true) }
+            val matchesAuthors = filter.authors.isEmpty() || filter.authors.any { author -> book.author.contains(author, ignoreCase = true) }
+            val matchesSeries = filter.series.isEmpty() || filter.series.any { series -> book.series?.contains(series, ignoreCase = true) == true }
+            val matchesStatus = filter.readingStatus == null || when (filter.readingStatus) {
+                ReadingStatus.Unread -> book.readingProgress == 0f
+                ReadingStatus.Reading -> book.readingProgress > 0f && book.readingProgress < 1f
+                ReadingStatus.Finished -> book.readingProgress >= 1f
+            }
+            val matchesFavorites = !filter.favoritesOnly || book.isFavorite
+
+            matchesQuery && matchesTags && matchesAuthors && matchesSeries && matchesStatus && matchesFavorites
+        }.sortedWith { a, b ->
+            val comparator = when (filter.sortBy) {
+                SortBy.Title -> compareValues(a.title, b.title)
+                SortBy.Author -> compareValues(a.author, b.author)
+                SortBy.RecentlyRead -> compareValues(b.lastReadDate, a.lastReadDate)
+                SortBy.DateAdded -> compareValues(b.dateAdded, a.dateAdded)
+                SortBy.Progress -> compareValues(a.readingProgress, b.readingProgress)
+                SortBy.FileSize -> compareValues(a.fileSize, b.fileSize)
+                SortBy.Series -> compareValues(a.series.orEmpty(), b.series.orEmpty())
+            }
+            if (filter.sortOrder == SortOrder.Ascending) comparator else -comparator
+        }
+    }
+}
+
+@Singleton
+class AnnotationRepositoryImpl @Inject constructor(
+    private val annotationDao: AnnotationDao
+) : AnnotationRepository {
+
+    override suspend fun getAnnotationsForBook(bookId: String): Result<List<Annotation>> {
+        return try {
+            val annotations = annotationDao.getAnnotationsForBook(bookId).first().map { it.toDomain() }
+            Result.Success(annotations)
+        } catch (e: Exception) {
+            Result.Failure(e)
+        }
+    }
+
+    override suspend fun getAnnotationsForChapter(bookId: String, chapterId: String): Result<List<Annotation>> {
+        return try {
+            val annotations = annotationDao.getAnnotationsForChapter(bookId, chapterId).first().map { it.toDomain() }
+            Result.Success(annotations)
+        } catch (e: Exception) {
+            Result.Failure(e)
+        }
+    }
+
+    override suspend fun insertAnnotation(annotation: Annotation): Result<Unit> {
+        return try {
+            annotationDao.insertAnnotation(AnnotationEntity.fromDomain(annotation))
+            Result.Success(Unit)
+        } catch (e: Exception) {
+            Result.Failure(e)
+        }
+    }
+
+    override suspend fun insertAnnotations(annotations: List<Annotation>): Result<Unit> {
+        return try {
+            annotationDao.insertAnnotations(annotations.map { AnnotationEntity.fromDomain(it) })
+            Result.Success(Unit)
+        } catch (e: Exception) {
+            Result.Failure(e)
+        }
+    }
+
+    override suspend fun updateAnnotation(annotation: Annotation): Result<Unit> {
+        return try {
+            annotationDao.updateAnnotation(AnnotationEntity.fromDomain(annotation.copy(updatedAt = kotlinx.datetime.LocalDateTime.now())))
+            Result.Success(Unit)
+        } catch (e: Exception) {
+            Result.Failure(e)
+        }
+    }
+
+    override suspend fun deleteAnnotation(id: String): Result<Unit> {
+        return try {
+            annotationDao.deleteAnnotation(id)
+            Result.Success(Unit)
+        } catch (e: Exception) {
+            Result.Failure(e)
+        }
+    }
+
+    override suspend fun deleteAnnotationsForBook(bookId: String): Result<Unit> {
+        return try {
+            annotationDao.deleteAnnotationsForBook(bookId)
+            Result.Success(Unit)
+        } catch (e: Exception) {
+            Result.Failure(e)
+        }
+    }
+
+    override suspend fun deleteAnnotationsForChapter(bookId: String, chapterId: String): Result<Unit> {
+        return try {
+            annotationDao.deleteAnnotationsForChapter(bookId, chapterId)
+            Result.Success(Unit)
+        } catch (e: Exception) {
+            Result.Failure(e)
+        }
+    }
+
+    override fun observeAnnotations(bookId: String): Flow<List<Annotation>> {
+        return annotationDao.getAnnotationsForBook(bookId).map { it.map { it.toDomain() } }
+    }
+
+    override fun observeAnnotationsForChapter(bookId: String, chapterId: String): Flow<List<Annotation>> {
+        return annotationDao.getAnnotationsForChapter(bookId, chapterId).map { it.map { it.toDomain() } }
+    }
+
+    override suspend fun getAnnotationCountForBook(bookId: String): Result<Int> {
+        return try {
+            val count = annotationDao.getAnnotationCountForBook(bookId)
+            Result.Success(count)
+        } catch (e: Exception) {
+            Result.Failure(e)
+        }
+    }
+}
+
+@Singleton
+class BookmarkRepositoryImpl @Inject constructor(
+    private val bookmarkDao: BookmarkDao
+) : BookmarkRepository {
+
+    override suspend fun getBookmarksForBook(bookId: String): Result<List<Bookmark>> {
+        return try {
+            val bookmarks = bookmarkDao.getBookmarksForBook(bookId).first().map { it.toDomain() }
+            Result.Success(bookmarks)
+        } catch (e: Exception) {
+            Result.Failure(e)
+        }
+    }
+
+    override suspend fun getBookmarksForChapter(bookId: String, chapterId: String): Result<List<Bookmark>> {
+        return try {
+            val bookmarks = bookmarkDao.getBookmarksForChapter(bookId, chapterId).first().map { it.toDomain() }
+            Result.Success(bookmarks)
+        } catch (e: Exception) {
+            Result.Failure(e)
+        }
+    }
+
+    override suspend fun insertBookmark(bookmark: Bookmark): Result<Unit> {
+        return try {
+            bookmarkDao.insertBookmark(BookmarkEntity.fromDomain(bookmark))
+            Result.Success(Unit)
+        } catch (e: Exception) {
+            Result.Failure(e)
+        }
+    }
+
+    override suspend fun insertBookmarks(bookmarks: List<Bookmark>): Result<Unit> {
+        return try {
+            bookmarkDao.insertBookmarks(bookmarks.map { BookmarkEntity.fromDomain(it) })
+            Result.Success(Unit)
+        } catch (e: Exception) {
+            Result.Failure(e)
+        }
+    }
+
+    override suspend fun deleteBookmark(id: String): Result<Unit> {
+        return try {
+            bookmarkDao.deleteBookmark(id)
+            Result.Success(Unit)
+        } catch (e: Exception) {
+            Result.Failure(e)
+        }
+    }
+
+    override suspend fun deleteBookmarksForBook(bookId: String): Result<Unit> {
+        return try {
+            bookmarkDao.deleteBookmarksForBook(bookId)
+            Result.Success(Unit)
+        } catch (e: Exception) {
+            Result.Failure(e)
+        }
+    }
+
+    override suspend fun deleteBookmarksForChapter(bookId: String, chapterId: String): Result<Unit> {
+        return try {
+            bookmarkDao.deleteBookmarksForChapter(bookId, chapterId)
+            Result.Success(Unit)
+        } catch (e: Exception) {
+            Result.Failure(e)
+        }
+    }
+
+    override fun observeBookmarks(bookId: String): Flow<List<Bookmark>> {
+        return bookmarkDao.getBookmarksForBook(bookId).map { it.map { it.toDomain() } }
+    }
+
+    override fun observeBookmarksForChapter(bookId: String, chapterId: String): Flow<List<Bookmark>> {
+        return bookmarkDao.getBookmarksForChapter(bookId, chapterId).map { it.map { it.toDomain() } }
+    }
+
+    override suspend fun getBookmarkCountForBook(bookId: String): Result<Int> {
+        return try {
+            val count = bookmarkDao.getBookmarkCountForBook(bookId)
+            Result.Success(count)
+        } catch (e: Exception) {
+            Result.Failure(e)
+        }
+    }
+}

@@ -1,0 +1,66 @@
+# EditorConfig for EpubReader
+# Standard Kotlin/Android formatting rules
+# https://editorconfig.org/
+# https://kotlinlang.org/docs/coding-conventions.html
+
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+indent_size = 4
+indent_style = space
+insert_final_newline = true
+max_line_length = 120
+trim_trailing_whitespace = true
+
+[*.{kt,kts}]
+# Kotlin specific
+indent_size = 4
+continuation_indent_size = 8
+
+# Disable some rules that conflict with ktlint/detekt
+# These are handled by ktlint/detekt instead
+ktlint_enabled = true
+ktlint_experimental = false
+ktlint_verbose = false
+
+[*.{gradle,kts}]
+# Gradle files
+indent_size = 4
+continuation_indent_size = 8
+
+[*.{xml,xml.kts}]
+# XML files (layouts, manifests, etc.)
+indent_size = 4
+
+[*.{json,yml,yaml}]
+# JSON/YAML files
+indent_size = 2
+
+[*.md]
+# Markdown files
+trim_trailing_whitespace = false
+max_line_length = 0
+
+[*.{properties,props}]
+# Properties files
+indent_size = 4
+
+[.github/**/*.yml]
+# GitHub Actions workflows
+indent_size = 2
+
+[Dockerfile*]
+# Dockerfile
+indent_size = 2
+
+[Makefile*]
+# Makefiles
+indent_size = 4
+indent_style = tab
+
+# Ignore generated files
+[{build,generated,out,*.iml,*.ipr,*.iws,.idea,.gradle,.kotlin}/**]
+override = true
+disabled = true
