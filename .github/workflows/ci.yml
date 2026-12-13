@@ -32,11 +32,7 @@ jobs:
         uses: android-actions/setup-android@v3
         with:
           cmdline-tools-version: latest
-          packages: |
-            platforms;android-${{ env.ANDROID_SDK_VERSION }}
-            build-tools;34.0.0
-            platform-tools
-            ndk;26.1.10909125
+          packages: platforms;android-${{ env.ANDROID_SDK_VERSION }} build-tools;34.0.0 platform-tools ndk;26.1.10909125
 
       - name: Cache Gradle wrapper
         uses: actions/cache@v4
@@ -85,11 +81,7 @@ jobs:
         uses: android-actions/setup-android@v3
         with:
           cmdline-tools-version: latest
-          packages: |
-            platforms;android-${{ env.ANDROID_SDK_VERSION }}
-            build-tools;34.0.0
-            platform-tools
-            ndk;26.1.10909125
+          packages: platforms;android-${{ env.ANDROID_SDK_VERSION }} build-tools;34.0.0 platform-tools ndk;26.1.10909125
 
       - name: Cache Gradle
         uses: actions/cache@v4
@@ -146,11 +138,7 @@ jobs:
         uses: android-actions/setup-android@v3
         with:
           cmdline-tools-version: latest
-          packages: |
-            platforms;android-${{ env.ANDROID_SDK_VERSION }}
-            build-tools;34.0.0
-            platform-tools
-            ndk;26.1.10909125
+          packages: platforms;android-${{ env.ANDROID_SDK_VERSION }} build-tools;34.0.0 platform-tools ndk;26.1.10909125
 
       - name: Cache Gradle
         uses: actions/cache@v4
@@ -203,11 +191,7 @@ jobs:
         uses: android-actions/setup-android@v3
         with:
           cmdline-tools-version: latest
-          packages: |
-            platforms;android-${{ env.ANDROID_SDK_VERSION }}
-            build-tools;34.0.0
-            platform-tools
-            ndk;26.1.10909125
+          packages: platforms;android-${{ env.ANDROID_SDK_VERSION }} build-tools;34.0.0 platform-tools ndk;26.1.10909125
 
       - name: Cache Gradle
         uses: actions/cache@v4
