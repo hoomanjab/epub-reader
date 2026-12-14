@@ -116,12 +116,18 @@ class AddBookViewModel @Inject constructor(
                         val parsed = epubParser.parseEpub(path)
                         parsed.fold(
                             onSuccess = { parsedEpub ->
+                                val coverPath = parsedEpub.coverImage?.let { coverBytes ->
+                                    // Save cover image to app storage
+                                    val coverFile = File(getCoversDirectory(), "${bookId}.jpg")
+                                    coverFile.writeBytes(coverBytes)
+                                    coverFile.absolutePath
+                                }
                                 val book = Book(
                                     filePath = path,
                                     fileName = getFileName(uri),
                                     title = title,
                                     author = author,
-                                    coverImagePath = null, // TODO: save cover
+                                    coverImagePath = coverPath,
                                     language = parsedEpub.metadata.language,
                                     publisher = publisher,
                                     publicationDate = publicationDate,

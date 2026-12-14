@@ -75,9 +75,7 @@ data class BookEntity(
         lastReadDate = lastReadDate,
         dateAdded = dateAdded,
         isFavorite = isFavorite,
-        readingSettings = readingSettings,
-        annotations = emptyList(), // Loaded separately via AnnotationRepository
-        bookmarks = emptyList()    // Loaded separately via BookmarkRepository
+        readingSettings = readingSettings
     )
 
     companion object {
@@ -250,6 +248,7 @@ data class QuoteEntity(
     val chapterTitle: String,
     val startOffset: Int,
     val endOffset: Int,
+    val positionInChapter: Float,
     val selectedText: String,
     val note: String?,
     val tags: List<String>,
@@ -257,7 +256,14 @@ data class QuoteEntity(
     val themeName: String,
     val createdAt: LocalDateTime,
     val updatedAt: LocalDateTime,
-    val isFavorite: Boolean
+    val isFavorite: Boolean,
+    val cfi: String?,
+    val startCfi: String?,
+    val endCfi: String?,
+    val domPath: String?,
+    val textNodeIndex: Int?,
+    val beforeContext: String?,
+    val afterContext: String?
 ) {
     fun toDomain(): Quote = Quote(
         id = id,
@@ -267,6 +273,7 @@ data class QuoteEntity(
         chapterTitle = chapterTitle,
         startOffset = startOffset,
         endOffset = endOffset,
+        positionInChapter = positionInChapter,
         selectedText = selectedText,
         note = note,
         tags = tags,
@@ -274,7 +281,14 @@ data class QuoteEntity(
         themeName = themeName,
         createdAt = createdAt,
         updatedAt = updatedAt,
-        isFavorite = isFavorite
+        isFavorite = isFavorite,
+        cfi = cfi,
+        startCfi = startCfi,
+        endCfi = endCfi,
+        domPath = domPath,
+        textNodeIndex = textNodeIndex,
+        beforeContext = beforeContext,
+        afterContext = afterContext
     )
 
     companion object {
@@ -286,6 +300,7 @@ data class QuoteEntity(
             chapterTitle = quote.chapterTitle,
             startOffset = quote.startOffset,
             endOffset = quote.endOffset,
+            positionInChapter = quote.positionInChapter,
             selectedText = quote.selectedText,
             note = quote.note,
             tags = quote.tags,
@@ -293,7 +308,14 @@ data class QuoteEntity(
             themeName = quote.themeName,
             createdAt = quote.createdAt,
             updatedAt = quote.updatedAt,
-            isFavorite = quote.isFavorite
+            isFavorite = quote.isFavorite,
+            cfi = quote.cfi,
+            startCfi = quote.startCfi,
+            endCfi = quote.endCfi,
+            domPath = quote.domPath,
+            textNodeIndex = quote.textNodeIndex,
+            beforeContext = quote.beforeContext,
+            afterContext = quote.afterContext
         )
     }
 }

@@ -59,7 +59,5 @@ sealed interface Result<out T> {
     }
 }
 
-extension <T> Result<T> {
-    fun orElse(default: T): T = getOrElse(default)
-    fun orElseThrow(): T = getOrThrow()
-}
+fun <T> Result<T>.orElse(default: T): T = getOrElse(default)
+fun <T> Result<T>.orElseThrow(): T = getOrThrow()

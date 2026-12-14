@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.tasks.await
+import androidx.sqlite.db.SimpleSQLiteQuery
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -18,8 +19,30 @@ class BookRepositoryImpl @Inject constructor(
 
     override suspend fun getAllBooks(filter: LibraryFilter = LibraryFilter()): Result<List<Book>> {
         return try {
-            val books = bookDao.getAllBooks().first().map { it.toDomain() }
-            Result.Success(applyFilter(books, filter))
+            val (sql, args) = buildFilteredQuery(filter)
+            val books = if (filter.query.isNotEmpty() || filter.readingStatus != null || filter.favoritesOnly || filter.tags.isNotEmpty()) {
+                // Push filtering to SQL level with parameterized query
+                bookDao.getAllBooksFiltered(SimpleSQLiteQuery(sql, args)).first().map { it.toDomain() }
+            } else {
+                bookDao.getAllBooks().first().map { it.toDomain() }
+            }
+            Result.Success(applyInMemoryFilter(books, filter))
+        } catch (e: Exception) {
+            Result.Failure(e)
+        }
+    }
+
+    override suspend fun getAllBooks(filter: LibraryFilter, offset: Int): Result<List<Book>> {
+        return try {
+            val (sql, args) = buildFilteredQuery(filter)
+            val books = if (filter.query.isNotEmpty() || filter.readingStatus != null || filter.favoritesOnly || filter.tags.isNotEmpty()) {
+                // Push filtering to SQL level with parameterized query and offset
+                val offsetSql = "$sql LIMIT -1 OFFSET $offset"
+                bookDao.getAllBooksFiltered(SimpleSQLiteQuery(offsetSql, args)).first().map { it.toDomain() }
+            } else {
+                bookDao.getAllBooks().first().map { it.toDomain() }
+            }
+            Result.Success(applyInMemoryFilter(books, filter))
         } catch (e: Exception) {
             Result.Failure(e)
         }
@@ -30,14 +53,8 @@ class BookRepositoryImpl @Inject constructor(
             val bookEntity = bookDao.getBookById(id).first()
             if (bookEntity == null) return Result.Success(null)
             
-            // Load annotations and bookmarks separately
-            val annotations = annotationDao.getAnnotationsForBook(id).first().map { it.toDomain() }
-            val bookmarks = bookmarkDao.getBookmarksForBook(id).first().map { it.toDomain() }
-            
-            val book = bookEntity.toDomain().copy(
-                annotations = annotations,
-                bookmarks = bookmarks
-            )
+            // Annotations and bookmarks are loaded separately via their repositories
+            val book = bookEntity.toDomain()
             Result.Success(book)
         } catch (e: Exception) {
             Result.Failure(e)
@@ -47,14 +64,7 @@ class BookRepositoryImpl @Inject constructor(
     override suspend fun insertBook(book: Book): Result<Unit> {
         return try {
             bookDao.insertBook(BookEntity.fromDomain(book))
-            // Insert annotations if any
-            if (book.annotations.isNotEmpty()) {
-                annotationDao.insertAnnotations(book.annotations.map { AnnotationEntity.fromDomain(it) })
-            }
-            // Insert bookmarks if any
-            if (book.bookmarks.isNotEmpty()) {
-                bookmarkDao.insertBookmarks(book.bookmarks.map { BookmarkEntity.fromDomain(it) })
-            }
+            // Note: annotations and bookmarks are managed separately via their repositories
             Result.Success(Unit)
         } catch (e: Exception) {
             Result.Failure(e)
@@ -249,24 +259,55 @@ class BookRepositoryImpl @Inject constructor(
         }
     }
 
-    private fun applyFilter(books: List<Book>, filter: LibraryFilter): List<Book> {
-        return books.filter { book ->
-            val matchesQuery = filter.query.isEmpty() ||
-                book.title.contains(filter.query, ignoreCase = true) ||
-                book.author.contains(filter.query, ignoreCase = true) ||
-                book.tags.any { it.contains(filter.query, ignoreCase = true) }
+    /** Build SQL query with WHERE clause for server-side filtering using parameterized queries */
+    private fun buildFilteredQuery(filter: LibraryFilter): Pair<String, Array<Any>> {
+        val conditions = mutableListOf<String>()
+        val args = mutableListOf<Any>()
 
+        if (filter.query.isNotEmpty()) {
+            val likeQuery = "%${filter.query}%"
+            conditions.add("(title LIKE ? OR author LIKE ? OR tags LIKE ?)")
+            args.add(likeQuery)
+            args.add(likeQuery)
+            args.add(likeQuery)
+        }
+
+        if (filter.favoritesOnly) {
+            conditions.add("isFavorite = 1")
+        }
+
+        filter.readingStatus?.let { status ->
+            when (status) {
+                ReadingStatus.Unread -> conditions.add("readingProgress = 0")
+                ReadingStatus.Reading -> conditions.add("readingProgress > 0 AND readingProgress < 1")
+                ReadingStatus.Finished -> conditions.add("readingProgress >= 1")
+            }
+        }
+
+        val orderBy = when (filter.sortBy) {
+            SortBy.Title -> "title"
+            SortBy.Author -> "author"
+            SortBy.RecentlyRead -> "lastReadDate"
+            SortBy.DateAdded -> "dateAdded"
+            SortBy.Progress -> "readingProgress"
+            SortBy.FileSize -> "fileSize"
+            SortBy.Series -> "series"
+        }
+
+        val orderDirection = if (filter.sortOrder == SortOrder.Ascending) "ASC" else "DESC"
+
+        val whereClause = if (conditions.isNotEmpty()) "WHERE " + conditions.joinToString(" AND ") else ""
+        val sql = "SELECT * FROM books $whereClause ORDER BY $orderBy $orderDirection"
+        return Pair(sql, args.toTypedArray())
+    }
+
+    /** Apply remaining in-memory filters that are complex to express in SQL */
+    private fun applyInMemoryFilter(books: List<Book>, filter: LibraryFilter): List<Book> {
+        return books.filter { book ->
             val matchesTags = filter.tags.isEmpty() || filter.tags.any { tag -> book.tags.contains(tag, ignoreCase = true) }
             val matchesAuthors = filter.authors.isEmpty() || filter.authors.any { author -> book.author.contains(author, ignoreCase = true) }
             val matchesSeries = filter.series.isEmpty() || filter.series.any { series -> book.series?.contains(series, ignoreCase = true) == true }
-            val matchesStatus = filter.readingStatus == null || when (filter.readingStatus) {
-                ReadingStatus.Unread -> book.readingProgress == 0f
-                ReadingStatus.Reading -> book.readingProgress > 0f && book.readingProgress < 1f
-                ReadingStatus.Finished -> book.readingProgress >= 1f
-            }
-            val matchesFavorites = !filter.favoritesOnly || book.isFavorite
-
-            matchesQuery && matchesTags && matchesAuthors && matchesSeries && matchesStatus && matchesFavorites
+            matchesTags && matchesAuthors && matchesSeries
         }.sortedWith { a, b ->
             val comparator = when (filter.sortBy) {
                 SortBy.Title -> compareValues(a.title, b.title)
@@ -634,7 +675,12 @@ class QuoteRepositoryImpl @Inject constructor(
     }
 
     override fun observeAllQuotes(): Flow<List<Quote>> {
-        return quoteDao.getAllQuotesPaginated(Int.MAX_VALUE, 0).map { it.map { it.toDomain() } }
+        // Use a reasonable page size instead of Int.MAX_VALUE to avoid loading all quotes at once
+        return quoteDao.observeAllQuotesPaginated(100, 0).map { it.map { it.toDomain() } }
+    }
+
+    override fun observeAllQuotesPaginated(limit: Int, offset: Int): Flow<List<Quote>> {
+        return quoteDao.observeAllQuotesPaginated(limit, offset).map { it.map { it.toDomain() } }
     }
 
     override fun observeQuotesByTag(tag: String): Flow<List<Quote>> {

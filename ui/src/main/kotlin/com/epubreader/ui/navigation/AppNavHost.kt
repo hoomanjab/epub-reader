@@ -59,11 +59,16 @@ fun AppNavHost() {
         }
         composable(
             route = "reader/{bookId}",
-            arguments = listOf(androidx.navigation.navArgument("bookId") { type = androidx.navigation.NavType.StringType() })
+            arguments = listOf(
+                androidx.navigation.navArgument("bookId") { type = androidx.navigation.NavType.StringType() },
+                androidx.navigation.navArgument("quoteId") { type = androidx.navigation.NavType.StringType(); nullable = true }
+            )
         ) { backStackEntry ->
             val bookId = backStackEntry.getString() ?: ""
+            val quoteId = backStackEntry.arguments?.getString("quoteId")
             ReaderScreen(
                 bookId = bookId,
+                quoteId = quoteId,
                 onBackClick = { navController.popBackStack() }
             )
         }

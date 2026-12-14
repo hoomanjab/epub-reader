@@ -1,9 +1,11 @@
 package com.epubreader.core.domain
 
 import kotlinx.coroutines.flow.Flow
+import kotlinx.serialization.SerialName
 
 interface BookRepository {
     suspend fun getAllBooks(filter: LibraryFilter = LibraryFilter()): Result<List<Book>>
+    suspend fun getAllBooks(filter: LibraryFilter, offset: Int): Result<List<Book>>
     suspend fun getBookById(id: String): Result<Book?>
     suspend fun insertBook(book: Book): Result<Unit>
     suspend fun updateBook(book: Book): Result<Unit>
@@ -82,6 +84,7 @@ interface QuoteRepository {
     fun observeQuotesForChapter(bookId: String, chapterId: String): Flow<List<Quote>>
     fun observeFavoriteQuotesForBook(bookId: String): Flow<List<Quote>>
     fun observeAllQuotes(): Flow<List<Quote>>
+    fun observeAllQuotesPaginated(limit: Int, offset: Int): Flow<List<Quote>>
     fun observeQuotesByTag(tag: String): Flow<List<Quote>>
 }
 
@@ -141,18 +144,18 @@ data class AppSettings(
     val maxBackupCount: Int = 5
 )
 
-enum class AppTheme(@Serializable(with = EnumNameSerializer::class) val name: String) {
-    Light("Light"),
-    Dark("Dark"),
-    Sepia("Sepia"),
-    System("System"),
-    Custom("Custom"),
-    Dynamic("Dynamic")
+enum class AppTheme {
+    @SerialName("Light") Light,
+    @SerialName("Dark") Dark,
+    @SerialName("Sepia") Sepia,
+    @SerialName("System") System,
+    @SerialName("Custom") Custom,
+    @SerialName("Dynamic") Dynamic
 }
 
-enum class BackupFrequency(@Serializable(with = EnumNameSerializer::class) val name: String) {
-    Daily("Daily"),
-    Weekly("Weekly"),
-    Monthly("Monthly"),
-    Manual("Manual")
+enum class BackupFrequency {
+    @SerialName("Daily") Daily,
+    @SerialName("Weekly") Weekly,
+    @SerialName("Monthly") Monthly,
+    @SerialName("Manual") Manual
 }

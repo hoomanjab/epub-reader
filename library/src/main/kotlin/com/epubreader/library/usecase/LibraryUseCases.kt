@@ -12,6 +12,10 @@ class GetBooksUseCase @Inject constructor(
     operator fun invoke(filter: LibraryFilter = LibraryFilter()): Result<List<Book>> {
         return bookRepository.getAllBooks(filter)
     }
+
+    operator fun invoke(filter: LibraryFilter, offset: Int): Result<List<Book>> {
+        return bookRepository.getAllBooks(filter, offset)
+    }
 }
 
 @Singleton
@@ -20,6 +24,17 @@ class GetBookUseCase @Inject constructor(
 ) {
     operator fun invoke(bookId: String): Result<Book?> {
         return bookRepository.getBookById(bookId)
+    }
+}
+
+@Singleton
+class GetChaptersForBookUseCase @Inject constructor(
+    private val epubParser: EpubParser
+) {
+    operator fun invoke(filePath: String): Result<List<EpubChapter>> {
+        return epubParser.parseEpub(filePath).map { parsedEpub ->
+            parsedEpub.chapters
+        }
     }
 }
 

@@ -11,12 +11,17 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.Job
 import javax.inject.Inject
 import dagger.hilt.android.lifecycle.HiltViewModel
 
 @HiltViewModel
 class ReaderViewModel @Inject constructor(
     private val getBookForReadingUseCase: GetBookForReadingUseCase,
+    private val getChaptersForBookUseCase: GetChaptersForBookUseCase,
     private val renderChapterUseCase: RenderChapterUseCase,
     private val updateReadingProgressUseCase: UpdateReadingProgressUseCase,
     private val getAnnotationsForReadingUseCase: GetAnnotationsForReadingUseCase,
@@ -37,6 +42,10 @@ class ReaderViewModel @Inject constructor(
     private val updateReadingSettingsUseCase: UpdateReadingSettingsUseCase,
     private val settingsRepository: SettingsRepository
 ) : ViewModel() {
+
+    // Debounce job for progress writes - avoids writing to DB on every scroll event
+    private var progressWriteJob: Job? = null
+    private val progressWriteDelayMs = 2000L // 2 second debounce
 
     // Book state
     private val _book = MutableStateFlow<Book?>(null)
@@ -165,18 +174,41 @@ class ReaderViewModel @Inject constructor(
             val result = getBookForReadingUseCase(bookId)
             result.fold(
                 onSuccess = { book ->
-                    _book.value = book
-                    _currentChapterIndex.value = book?.currentChapterIndex ?? 0
-                    _currentPositionInChapter.value = book?.currentPositionInChapter ?? 0f
-                    _totalProgress.value = book?.readingProgress ?? 0f
-                    _isNightMode.value = book?.readingSettings.theme == ReadingTheme.Dark
-                    
-                    if (book != null) {
-                        loadAnnotations(book.id)
-                        loadBookmarks(book.id)
-                        loadQuotes(book.id)
-                        loadTableOfContents(book.filePath)
-                        renderCurrentChapter()
+                    book?.let { book ->
+                        // Load chapters from EPUB parser
+                        val chaptersResult = getChaptersForBookUseCase(book.filePath)
+                        chaptersResult.fold(
+                            onSuccess = { chapters ->
+                                val bookWithChapters = book.copy(chapters = chapters)
+                                _book.value = bookWithChapters
+                                _currentChapterIndex.value = bookWithChapters.currentChapterIndex.coerceIn(0, chapters.size - 1)
+                                _currentPositionInChapter.value = bookWithChapters.currentPositionInChapter
+                                _totalProgress.value = bookWithChapters.readingProgress
+                                _isNightMode.value = bookWithChapters.readingSettings.theme == ReadingTheme.Dark
+                                
+                                loadAnnotations(bookWithChapters.id)
+                                loadBookmarks(bookWithChapters.id)
+                                loadQuotes(bookWithChapters.id)
+                                loadTableOfContents(bookWithChapters.filePath)
+                                renderCurrentChapter()
+                            },
+                            onFailure = {
+                                // Fall back to book without chapters
+                                _book.value = book
+                                _currentChapterIndex.value = book.currentChapterIndex
+                                _currentPositionInChapter.value = book.currentPositionInChapter
+                                _totalProgress.value = book.readingProgress
+                                _isNightMode.value = book.readingSettings.theme == ReadingTheme.Dark
+                                
+                                loadAnnotations(book.id)
+                                loadBookmarks(book.id)
+                                loadQuotes(book.id)
+                                loadTableOfContents(book.filePath)
+                                renderCurrentChapter()
+                            }
+                        )
+                    } ?: run {
+                        _error.value = "Book not found: $bookId"
                     }
                 },
                 onFailure = { 
@@ -269,7 +301,10 @@ class ReaderViewModel @Inject constructor(
             
             _totalProgress.value = progress.coerceIn(0f, 1f)
             
-            viewModelScope.launch {
+            // Debounce progress writes to avoid DB writes on every scroll event
+            progressWriteJob?.cancel()
+            progressWriteJob = viewModelScope.launch {
+                delay(progressWriteDelayMs)
                 updateReadingProgressUseCase(
                     book.id,
                     _totalProgress.value,
@@ -282,6 +317,8 @@ class ReaderViewModel @Inject constructor(
 
     fun onPositionChange(positionInChapter: Float) {
         _currentPositionInChapter.value = positionInChapter.coerceIn(0f, 1f)
+        // Trigger debounced progress write
+        updateProgress()
     }
 
     fun toggleToolbar() {
@@ -470,9 +507,23 @@ class ReaderViewModel @Inject constructor(
         note: String?,
         tags: List<String>,
         color: QuoteColor,
-        themeName: String
+        themeName: String,
+        cfi: String?,
+        startCfi: String?,
+        endCfi: String?,
+        domPath: String?,
+        textNodeIndex: Int?,
+        beforeContext: String?,
+        afterContext: String?
     ) {
         _book.value?.let { book ->
+            // Calculate position in chapter based on the chapter's total length
+            val chapter = book.chapters.getOrNull(chapterIndex)
+            val chapterLength = chapter?.plainTextContent?.length ?: selectedText.length
+            val positionInChapter = if (chapterLength > 0) {
+                (startOffset.toFloat() / chapterLength).coerceIn(0f, 1f)
+            } else 0f
+            
             val quote = Quote(
                 bookId = book.id,
                 chapterId = chapterId,
@@ -480,11 +531,19 @@ class ReaderViewModel @Inject constructor(
                 chapterTitle = chapterTitle,
                 startOffset = startOffset,
                 endOffset = endOffset,
+                positionInChapter = positionInChapter,
                 selectedText = selectedText,
                 note = note,
                 tags = tags,
                 color = color,
-                themeName = themeName
+                themeName = themeName,
+                cfi = cfi,
+                startCfi = startCfi,
+                endCfi = endCfi,
+                domPath = domPath,
+                textNodeIndex = textNodeIndex,
+                beforeContext = beforeContext,
+                afterContext = afterContext
             )
             viewModelScope.launch {
                 val result = addQuoteWhileReadingUseCase(quote)
@@ -546,6 +605,10 @@ class ReaderViewModel @Inject constructor(
         _error.value = null
     }
 
+    fun setError(message: String?) {
+        _error.value = message
+    }
+
     val currentChapter: EpubChapter?
         get() = _book.value?.chapters?.getOrNull(_currentChapterIndex.value)
 
@@ -567,11 +630,10 @@ class ReaderViewModel @Inject constructor(
             // Check if the quote belongs to the currently loaded book
             if (book.id == quote.bookId) {
                 navigateToChapter(quote.chapterIndex)
-                // Scroll to the position in the chapter
-                // The WebView will handle scrolling to the offset via JavaScript
-                _currentPositionInChapter.value = 0f // Will be updated by WebView
+                // Scroll to the saved position in the chapter
+                _currentPositionInChapter.value = quote.positionInChapter
                 
-                // Trigger the navigation callback to inform the WebView
+                // Trigger the navigation callback to inform the WebView with precise location
                 onNavigateToQuote?.invoke(quote)
             } else {
                 // Quote belongs to a different book - the navigation should be handled
@@ -580,5 +642,10 @@ class ReaderViewModel @Inject constructor(
                 _error.value = "Quote belongs to a different book"
             }
         }
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        progressWriteJob?.cancel()
     }
 }

@@ -67,7 +67,14 @@ fun QuoteCreationBottomSheet(
     chapterIndex: Int,
     startOffset: Int,
     endOffset: Int,
-    onSave: (String?, List<String>, QuoteColor, String) -> Unit,
+    cfi: String?,
+    startCfi: String?,
+    endCfi: String?,
+    domPath: String?,
+    textNodeIndex: Int?,
+    beforeContext: String?,
+    afterContext: String?,
+    onSave: (String?, List<String>, QuoteColor, String, String?, String?, String?, String?, Int?, String?, String?) -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -443,7 +450,14 @@ fun QuoteCreationBottomSheet(
                     note = if (note.isBlank()) null else note,
                     tags = tags,
                     color = selectedColor,
-                    themeName = selectedTheme
+                    themeName = selectedTheme,
+                    cfi = cfi,
+                    startCfi = startCfi,
+                    endCfi = endCfi,
+                    domPath = domPath,
+                    textNodeIndex = textNodeIndex,
+                    beforeContext = beforeContext,
+                    afterContext = afterContext
                 )
                 onDismiss()
             },

@@ -294,11 +294,17 @@ class AddBookViewModel @Inject constructor(
     }
 
     private fun getFilePathFromUri(uri: Uri): String? {
-        // In a real implementation, this would use ContentResolver to get the file
-        // or copy it to app storage via FileManager
-        // For now, return the URI path as a placeholder
+        // Use ContentResolver to open the URI and copy to app storage via FileManager
         return try {
-            uri.path
+            context.contentResolver.openInputStream(uri)?.use { input ->
+                val fileName = uri.lastPathSegment?.substringAfterLast("/") ?: "imported.epub"
+                val destFile = File(getCoversDirectory().parent, "books/$fileName")
+                destFile.parentFile.mkdirs()
+                FileOutputStream(destFile).use { output ->
+                    input.copyTo(output)
+                }
+                destFile.absolutePath
+            }
         } catch (e: Exception) {
             null
         }

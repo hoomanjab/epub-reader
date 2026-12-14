@@ -17,7 +17,11 @@ data class ParsedEpub(
     val tableOfContents: List<TocEntry>,
     val coverImage: ByteArray?,
     val spine: List<String>,
-    val manifest: Map<String, ManifestItem>
+    val manifest: Map<String, ManifestItem>,
+    // EPUB 3 landmarks
+    val landmarks: List<Landmark> = emptyList(),
+    // EPUB 3 page list
+    val pageList: List<PageEntry> = emptyList()
 )
 
 @Serializable
@@ -33,7 +37,30 @@ data class EpubMetadata(
     val rights: String? = null,
     val subject: List<String> = emptyList(),
     val creator: List<String> = emptyList(),
-    val contributor: List<String> = emptyList()
+    val contributor: List<String> = emptyList(),
+    // DCTERMS metadata (EPUB 3)
+    val dateCreated: String? = null,
+    val dateModified: String? = null,
+    val datePublished: String? = null,
+    val modified: String? = null,
+    // EPUB 3 landmarks
+    val landmarks: List<Landmark> = emptyList(),
+    // EPUB 3 page list
+    val pageList: List<PageEntry> = emptyList()
+)
+
+@Serializable
+data class Landmark(
+    val type: String,
+    val title: String?,
+    val href: String
+)
+
+@Serializable
+data class PageEntry(
+    val type: String,
+    val value: String,
+    val href: String
 )
 
 @Serializable

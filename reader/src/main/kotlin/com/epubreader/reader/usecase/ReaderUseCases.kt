@@ -16,6 +16,17 @@ class GetBookForReadingUseCase @Inject constructor(
 }
 
 @Singleton
+class GetChaptersForBookUseCase @Inject constructor(
+    private val epubParser: EpubParser
+) {
+    operator fun invoke(filePath: String): Result<List<EpubChapter>> {
+        return epubParser.parseEpub(filePath).map { parsedEpub ->
+            parsedEpub.chapters
+        }
+    }
+}
+
+@Singleton
 class RenderChapterUseCase @Inject constructor(
     private val epubRenderer: EpubRenderer,
     private val epubParser: EpubParser

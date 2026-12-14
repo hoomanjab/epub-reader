@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.LinkedHashMap
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
@@ -35,6 +36,13 @@ class EpubRendererImpl @Inject constructor(
     private val webViewPoolLock = Any()
     private val pendingRenders = ConcurrentHashMap<Int, CompletableDeferred<Result<RenderedChapter>>>()
     private val renderCounter = AtomicInteger(0)
+
+    // Chapter render cache - avoids re-rendering same chapter with same settings
+    private val renderCache = object : LinkedHashMap<String, RenderedChapter>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, RenderedChapter>): Boolean {
+            return size > 20
+        }
+    }
 
     // Configuration
     private val maxWebViews = 2
@@ -56,14 +64,48 @@ class EpubRendererImpl @Inject constructor(
                     return@withContext Result.Failure(IllegalArgumentException("Invalid dimensions: ${width}x$height"))
                 }
 
-                val html = buildHtmlForChapter(chapter, settings)
+                // Check cache first - key combines chapter ID, settings hash, and dimensions
+                val cacheKey = "${chapter.id}|${settings.hashCode()}|$width|$height"
+                val cached = renderCache[cacheKey]
+                if (cached != null) {
+                    return@withContext Result.Success(cached)
+                }
+
+                // Sanitize HTML content to prevent XSS
+                val sanitizedHtml = sanitizeHtml(chapter.htmlContent)
+                val html = buildHtmlForChapter(sanitizedHtml, settings)
                 val renderedChapter = measureAndPaginate(html, width, height, settings)
+
+                // Cache the result
+                renderCache[cacheKey] = renderedChapter
 
                 Result.Success(renderedChapter)
             } catch (e: Exception) {
                 Result.Failure(EpubRenderException("Failed to render chapter: ${e.message}", e))
             }
         }
+    }
+
+    /**
+     * Sanitizes HTML content to prevent XSS attacks.
+     * Removes script tags, event handlers, and javascript: URLs.
+     */
+    private fun sanitizeHtml(html: String): String {
+        return html
+            // Remove script tags and their content
+            .replace("<script[^>]*>.*?</script>".toRegex(DOT_MATCHES_ALL), "")
+            // Remove event handler attributes
+            .replace("\\s(on\\w+)\\s*=\\s*[\"'][^\"']*[\"']".toRegex(), " ")
+            // Remove javascript: URLs
+            .replace("javascript:".toRegex(RegexOption.IGNORE_CASE), "safe:")
+            // Remove data: URLs for scripts
+            .replace("data:text/javascript".toRegex(RegexOption.IGNORE_CASE), "data:text/plain")
+            // Remove style tags that could contain CSS injection
+            .replace("<style[^>]*>.*?</style>".toRegex(DOT_MATCHES_ALL), "")
+            // Remove iframe and object tags
+            .replace("<(iframe|object|embed|applet)[^>]*>.*?</\\1>".toRegex(DOT_MATCHES_ALL), "")
+            // Remove link tags with javascript: href
+            .replace("<link[^>]*href\\s*=\\s*[\"']javascript:[^\"']*[\"'][^>]*>".toRegex(RegexOption.IGNORE_CASE), "")
     }
 
     override fun observeRenderedChapter(
@@ -174,6 +216,8 @@ class EpubRendererImpl @Inject constructor(
             "Serif" -> "Georgia, 'Times New Roman', Times, serif"
             "Sans Serif" -> "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif"
             "Monospace" -> "'SF Mono', 'Fira Code', 'JetBrains Mono', 'Cascadia Code', monospace"
+            "Persian" -> "'Vazirmatn', 'Iran Sans', 'Sahel', 'Droid Arabic Noto', 'Amiri', serif"
+            "Arabic" -> "'Droid Arabic Noto', 'Amiri', 'Noto Naskh Arabic', serif"
             else -> "'${settings.fontFamily}', sans-serif"
         }
 
@@ -191,6 +235,12 @@ class EpubRendererImpl @Inject constructor(
             TextAlignment.Center -> "center"
             TextAlignment.Right -> "right"
             TextAlignment.Justified -> "justify"
+        }
+
+        // Detect content direction from language
+        val contentDir = when (settings.fontFamily) {
+            "Persian", "Arabic" -> "rtl"
+            else -> "ltr"
         }
 
         val hyphens = if (settings.hyphenation) "auto" else "none"
@@ -213,6 +263,8 @@ class EpubRendererImpl @Inject constructor(
                 -webkit-text-size-adjust: 100%;
                 -moz-text-size-adjust: 100%;
                 text-size-adjust: 100%;
+                direction: $contentDir;
+                unicode-bidi: embed;
             }
             @media (prefers-color-scheme: dark) {
                 html:not([data-theme]) {
@@ -230,6 +282,8 @@ class EpubRendererImpl @Inject constructor(
                 hyphens: $hyphens;
                 -webkit-hyphens: $hyphens;
                 -ms-hyphens: $hyphens;
+                direction: $contentDir;
+                unicode-bidi: embed;
                 word-wrap: break-word;
                 overflow-wrap: break-word;
             }
@@ -341,38 +395,33 @@ class EpubRendererImpl @Inject constructor(
                 margin: 2em 0;
                 page-break-after: avoid;
             }
-            /* Selection colors for annotations */
-            ::selection {
-                background-color: ${accentColor}40;
+            /* Persian/Arabic typography */
+            [dir="rtl"] {
+                direction: rtl;
+                unicode-bidi: embed;
+                text-align: right;
             }
-            .annotation-yellow { background-color: #FFFF0040; }
-            .annotation-green { background-color: #00FF0040; }
-            .annotation-blue { background-color: #0000FF40; }
-            .annotation-pink { background-color: #FF00FF40; }
-            .annotation-orange { background-color: #FFA50040; }
-            .annotation-red { background-color: #FF000040; }
-            /* Footnotes */
-            .epub-footnote {
-                font-size: 0.875rem;
-                color: $mutedTextColor;
+            [dir="rtl"] p {
+                text-indent: 0;
             }
-            .epub-footnote-ref {
-                vertical-align: super;
-                font-size: 0.75em;
+            [dir="rtl"] p:first-child,
+            [dir="rtl"] p:first-of-type {
+                text-indent: 0;
+            }
+            /* ZWNJ (U+200C) support - ensure proper rendering */
+            .zwnj::before {
+                content: "\\200C";
+            }
+            /* Arabic/Persian font features */
+            [lang="fa"], [dir="rtl"] {
+                font-feature-settings: "kern" 1, "liga" 1;
+                font-variant-ligatures: common-ligatures;
             }
             /* MathML/SVG support */
             math, svg {
                 max-width: 100%;
                 overflow-x: auto;
             }
-            /* Ruby annotations (East Asian) */
-            ruby { ruby-align: center; }
-            rt { font-size: 0.5em; }
-            /* Page break controls */
-            .page-break-before { page-break-before: always; }
-            .page-break-after { page-break-after: always; }
-            .page-break-avoid { page-break-inside: avoid; }
-        """.trimIndent()
     }
 
     private fun measureAndPaginate(
@@ -480,6 +529,20 @@ class EpubRendererImpl @Inject constructor(
         data class Completed(val renderId: Int, val result: RenderedChapter) : RenderProgress
         data class Failed(val renderId: Int, val error: Throwable) : RenderProgress
     }
+
+    /** Clear the render cache */
+    fun clearCache() {
+        renderCache.clear()
+    }
+
+    /** Get cache size for debugging */
+    fun cacheSize(): Int = renderCache.size
+
+    /** Invalidate cache entries for a specific chapter */
+    fun invalidateChapterCache(chapterId: String) {
+        val keysToRemove = renderCache.keys.filter { it.startsWith("$chapterId|") }
+        keysToRemove.forEach { renderCache.remove(it) }
+    }
 }
 
 class EpubRenderException(message: String, cause: Throwable? = null) : Exception(message, cause)
@@ -537,8 +600,27 @@ class WebViewPaginationProviderImpl(
                 setSupportZoom(false)
                 builtInZoomControls = false
                 displayZoomControls = false
+                // Security: Disable file access from file URLs
+                setAllowFileAccess(false)
+                setAllowFileAccessFromFileURLs(false)
+                setAllowUniversalAccessFromFileURLs(false)
+                // Security: Disable mixed content
+                mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                // Security: Disable database storage
+                databaseEnabled = false
+                setGeolocationEnabled(false)
+                setMediaPlaybackRequiresUserGesture(true)
             }
-            webViewClient = WebViewClient()
+            webViewClient = object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
+                    val url = request?.url.toString() ?: ""
+                    // Block non-local URLs
+                    if (url.startsWith("http://") || url.startsWith("https://")) {
+                        return true // Block external URLs
+                    }
+                    return false
+                }
+            }
             setBackgroundColor(0x00000000)
         }
         return webView

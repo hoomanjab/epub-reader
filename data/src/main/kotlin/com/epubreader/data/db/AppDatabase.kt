@@ -6,6 +6,8 @@ import androidx.room.Migration
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
+import androidx.room.RoomDatabase.Callback
+import androidx.room.RoomDatabase.Configuration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
@@ -16,7 +18,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         QuoteEntity::class,
         SettingsEntity::class
     ],
-    version = 3,
+    version = 6,
     exportSchema = true
 )
 @TypeConverters(
@@ -36,18 +38,14 @@ abstract class AppDatabase : RoomDatabase() {
         @Volatile
         private var INSTANCE: AppDatabase? = null
 
-        // Migration from version 1 to 2: remove annotations/bookmarks from books table, add foreign keys
+        // Migration from version 1 to 2: remove annotations/bookmarks columns from books table,
+        // add foreign keys to annotations and bookmarks tables
         private val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(database: SupportSQLiteDatabase) {
-                // SQLite doesn't support dropping columns directly, so we need to:
-                // 1. Create new tables without the columns
-                // 2. Copy data
-                // 3. Drop old tables
-                // 4. Rename new tables
-                
-                // For annotations and bookmarks, they already had separate tables in v1
-                // The main change is removing them from BookEntity
-                
+                // Enable foreign keys for this migration
+                database.execSQL("PRAGMA foreign_keys = ON")
+
+                // Step 1: Create new books table without annotations/bookmarks columns
                 database.execSQL("""
                     CREATE TABLE IF NOT EXISTS books_new (
                         id TEXT PRIMARY KEY NOT NULL,
@@ -76,6 +74,7 @@ abstract class AppDatabase : RoomDatabase() {
                     )
                 """.trimIndent())
 
+                // Step 2: Copy data from old books table
                 database.execSQL("""
                     INSERT INTO books_new (
                         id, filePath, fileName, title, author, coverImagePath, language,
@@ -91,10 +90,13 @@ abstract class AppDatabase : RoomDatabase() {
                     FROM books
                 """.trimIndent())
 
+                // Step 3: Drop old books table
                 database.execSQL("DROP TABLE books")
+
+                // Step 4: Rename new table
                 database.execSQL("ALTER TABLE books_new RENAME TO books")
 
-                // Create indices for books
+                // Step 5: Create indices for books
                 database.execSQL("CREATE INDEX IF NOT EXISTS index_books_lastReadDate ON books(lastReadDate)")
                 database.execSQL("CREATE INDEX IF NOT EXISTS index_books_title ON books(title)")
                 database.execSQL("CREATE INDEX IF NOT EXISTS index_books_author ON books(author)")
@@ -102,17 +104,84 @@ abstract class AppDatabase : RoomDatabase() {
                 database.execSQL("CREATE INDEX IF NOT EXISTS index_books_isFavorite ON books(isFavorite)")
                 database.execSQL("CREATE INDEX IF NOT EXISTS index_books_readingProgress ON books(readingProgress)")
 
-                // Ensure annotations table has foreign key (may need recreation)
-                // SQLite doesn't support adding FK to existing table, so we'd need to recreate
-                // For safety, we'll create new tables if they don't exist with proper FKs
-                // This migration assumes clean install or acceptable data loss for annotations/bookmarks
-                // In production, you'd do a full table recreation for annotations and bookmarks too
+                // Step 6: Recreate annotations table with foreign key
+                // SQLite doesn't support ALTER TABLE to add FK, so we recreate
+                database.execSQL("""
+                    CREATE TABLE IF NOT EXISTS annotations_new (
+                        id TEXT PRIMARY KEY NOT NULL,
+                        bookId TEXT NOT NULL,
+                        chapterId TEXT NOT NULL,
+                        chapterIndex INTEGER NOT NULL,
+                        startOffset INTEGER NOT NULL,
+                        endOffset INTEGER NOT NULL,
+                        selectedText TEXT NOT NULL,
+                        note TEXT,
+                        color TEXT NOT NULL,
+                        createdAt TEXT NOT NULL,
+                        updatedAt TEXT NOT NULL,
+                        FOREIGN KEY (bookId) REFERENCES books(id) ON DELETE CASCADE ON UPDATE CASCADE
+                    )
+                """.trimIndent())
+
+                // Check if annotations table exists and has data
+                val annotationsExists = database.query("SELECT name FROM sqlite_master WHERE type='table' AND name='annotations'")
+                if (annotationsExists.count > 0) {
+                    database.execSQL("""
+                        INSERT INTO annotations_new (
+                            id, bookId, chapterId, chapterIndex, startOffset, endOffset,
+                            selectedText, note, color, createdAt, updatedAt
+                        )
+                        SELECT id, bookId, chapterId, chapterIndex, startOffset, endOffset,
+                               selectedText, note, color, createdAt, updatedAt
+                        FROM annotations
+                    """.trimIndent())
+                    database.execSQL("DROP TABLE annotations")
+                    database.execSQL("ALTER TABLE annotations_new RENAME TO annotations")
+                }
+                annotationsExists.close()
+
+                // Step 7: Recreate bookmarks table with foreign key
+                database.execSQL("""
+                    CREATE TABLE IF NOT EXISTS bookmarks_new (
+                        id TEXT PRIMARY KEY NOT NULL,
+                        bookId TEXT NOT NULL,
+                        chapterId TEXT NOT NULL,
+                        chapterIndex INTEGER NOT NULL,
+                        positionInChapter REAL NOT NULL,
+                        title TEXT,
+                        createdAt TEXT NOT NULL,
+                        FOREIGN KEY (bookId) REFERENCES books(id) ON DELETE CASCADE ON UPDATE CASCADE
+                    )
+                """.trimIndent())
+
+                val bookmarksExists = database.query("SELECT name FROM sqlite_master WHERE type='table' AND name='bookmarks'")
+                if (bookmarksExists.count > 0) {
+                    database.execSQL("""
+                        INSERT INTO bookmarks_new (
+                            id, bookId, chapterId, chapterIndex, positionInChapter, title, createdAt
+                        )
+                        SELECT id, bookId, chapterId, chapterIndex, positionInChapter, title, createdAt
+                        FROM bookmarks
+                    """.trimIndent())
+                    database.execSQL("DROP TABLE bookmarks")
+                    database.execSQL("ALTER TABLE bookmarks_new RENAME TO bookmarks")
+                }
+                bookmarksExists.close()
+
+                // Step 8: Create indices for annotations and bookmarks
+                database.execSQL("CREATE INDEX IF NOT EXISTS index_annotations_bookId ON annotations(bookId)")
+                database.execSQL("CREATE INDEX IF NOT EXISTS index_annotations_chapterId ON annotations(chapterId)")
+                database.execSQL("CREATE INDEX IF NOT EXISTS index_annotations_bookId_chapterIndex_startOffset ON annotations(bookId, chapterIndex, startOffset)")
+                database.execSQL("CREATE INDEX IF NOT EXISTS index_bookmarks_bookId ON bookmarks(bookId)")
+                database.execSQL("CREATE INDEX IF NOT EXISTS index_bookmarks_bookId_chapterIndex_position ON bookmarks(bookId, chapterIndex, positionInChapter)")
             }
         }
 
         // Migration from version 2 to 3: add quotes table
         private val MIGRATION_2_3 = object : Migration(2, 3) {
             override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL("PRAGMA foreign_keys = ON")
+
                 database.execSQL("""
                     CREATE TABLE IF NOT EXISTS quotes (
                         id TEXT PRIMARY KEY NOT NULL,
@@ -141,6 +210,45 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        // Migration from version 4 to 5: add positionInChapter column to quotes table
+        private val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL("PRAGMA foreign_keys = ON")
+                
+                // Add positionInChapter column to quotes table with default value 0.0
+                database.execSQL("ALTER TABLE quotes ADD COLUMN positionInChapter REAL NOT NULL DEFAULT 0.0")
+            }
+        }
+
+        // Migration from version 5 to 6: add precise location columns to quotes table
+        private val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL("PRAGMA foreign_keys = ON")
+                
+                // Add precise location columns to quotes table
+                database.execSQL("ALTER TABLE quotes ADD COLUMN cfi TEXT")
+                database.execSQL("ALTER TABLE quotes ADD COLUMN startCfi TEXT")
+                database.execSQL("ALTER TABLE quotes ADD COLUMN endCfi TEXT")
+                database.execSQL("ALTER TABLE quotes ADD COLUMN domPath TEXT")
+                database.execSQL("ALTER TABLE quotes ADD COLUMN textNodeIndex INTEGER")
+                database.execSQL("ALTER TABLE quotes ADD COLUMN beforeContext TEXT")
+                database.execSQL("ALTER TABLE quotes ADD COLUMN afterContext TEXT")
+            }
+        }
+
+        // Callback to enable foreign key enforcement on every database open
+        private val DATABASE_CALLBACK = object : Callback() {
+            override fun onCreate(database: SupportSQLiteDatabase) {
+                super.onCreate(database)
+                database.execSQL("PRAGMA foreign_keys = ON")
+            }
+
+            override fun onOpen(database: SupportSQLiteDatabase) {
+                super.onOpen(database)
+                database.execSQL("PRAGMA foreign_keys = ON")
+            }
+        }
+
         fun getDatabase(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -148,8 +256,8 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "epub_reader_db"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
-                    .fallbackToDestructiveMigration() // Fallback for edge cases
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+                    .addCallback(DATABASE_CALLBACK)
                     .build()
                 INSTANCE = instance
                 instance

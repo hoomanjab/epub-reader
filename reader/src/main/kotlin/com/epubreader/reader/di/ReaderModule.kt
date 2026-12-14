@@ -30,6 +30,11 @@ object ReaderModule {
 
     @Provides
     @Singleton
+    fun provideGetChaptersForBookUseCase(epubParser: EpubParser): GetChaptersForBookUseCase =
+        GetChaptersForBookUseCase(epubParser)
+
+    @Provides
+    @Singleton
     fun provideRenderChapterUseCase(epubRenderer: EpubRenderer, epubParser: EpubParser): RenderChapterUseCase =
         RenderChapterUseCase(epubRenderer, epubParser)
 

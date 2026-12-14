@@ -39,29 +39,6 @@ class BookEntityTest {
                 fontFamily = "Roboto",
                 fontSize = 20,
                 theme = ReadingTheme.Dark
-            ),
-            annotations = listOf(
-                Annotation(
-                    id = "ann-1",
-                    bookId = "test-id-123",
-                    chapterId = "ch1",
-                    chapterIndex = 1,
-                    startOffset = 100,
-                    endOffset = 200,
-                    selectedText = "Selected text",
-                    note = "My note",
-                    color = AnnotationColor.Yellow
-                )
-            ),
-            bookmarks = listOf(
-                Bookmark(
-                    id = "bm-1",
-                    bookId = "test-id-123",
-                    chapterId = "ch1",
-                    chapterIndex = 1,
-                    positionInChapter = 0.5f,
-                    title = "Chapter 1 Bookmark"
-                )
             )
         )
 
@@ -97,8 +74,6 @@ class BookEntityTest {
         assertEquals(originalBook.readingSettings.fontFamily, decodedBook.readingSettings.fontFamily)
         assertEquals(originalBook.readingSettings.fontSize, decodedBook.readingSettings.fontSize)
         assertEquals(originalBook.readingSettings.theme, decodedBook.readingSettings.theme)
-        assertEquals(originalBook.annotations.size, decodedBook.annotations.size)
-        assertEquals(originalBook.bookmarks.size, decodedBook.bookmarks.size)
     }
 
     @Test
@@ -123,8 +98,6 @@ class BookEntityTest {
         assertEquals(0f, decoded.currentPositionInChapter, 0.001f)
         assertFalse(decoded.isFavorite)
         assertEquals(ReadingSettings(), decoded.readingSettings)
-        assertEquals(emptyList(), decoded.annotations)
-        assertEquals(emptyList(), decoded.bookmarks)
     }
 
     @Test
@@ -149,112 +122,119 @@ class BookEntityTest {
     }
 
     @Test
-    fun `copyWithAnnotation adds annotation to list`() {
+    fun `copyWithFavorite toggles favorite status`() {
         val original = Book(
             filePath = "/test.epub",
             fileName = "test.epub",
             title = "Test",
-            annotations = emptyList()
+            isFavorite = false
         )
 
-        val annotation = Annotation(
-            bookId = original.id,
-            chapterId = "ch1",
-            chapterIndex = 1,
-            startOffset = 0,
-            endOffset = 10,
-            selectedText = "Test"
-        )
+        val updated = original.copyWithFavorite(true)
 
-        val updated = original.copyWithAnnotation(annotation)
-
-        assertEquals(1, updated.annotations.size)
-        assertEquals(annotation.id, updated.annotations[0].id)
+        assertTrue(updated.isFavorite)
+        assertEquals(original.id, updated.id)
+        assertEquals(original.title, updated.title)
     }
 
     @Test
-    fun `copyWithBookmark adds bookmark to list`() {
+    fun `copyWithTags updates tags list`() {
         val original = Book(
             filePath = "/test.epub",
             fileName = "test.epub",
             title = "Test",
-            bookmarks = emptyList()
+            tags = listOf("fiction")
         )
 
-        val bookmark = Bookmark(
-            bookId = original.id,
-            chapterId = "ch1",
-            chapterIndex = 1,
-            positionInChapter = 0.5f
-        )
+        val updated = original.copyWithTags(listOf("fiction", "sci-fi", "fantasy"))
 
-        val updated = original.copyWithBookmark(bookmark)
-
-        assertEquals(1, updated.bookmarks.size)
-        assertEquals(bookmark.id, updated.bookmarks[0].id)
+        assertEquals(3, updated.tags.size)
+        assertTrue(updated.tags.contains("fantasy"))
     }
 
     @Test
-    fun `removeBookmark filters out bookmark by id`() {
-        val bookmark1 = Bookmark(
-            id = "bm-1",
-            bookId = "book-1",
-            chapterId = "ch1",
-            chapterIndex = 1,
-            positionInChapter = 0.5f
-        )
-        val bookmark2 = Bookmark(
-            id = "bm-2",
-            bookId = "book-1",
-            chapterId = "ch2",
-            chapterIndex = 2,
-            positionInChapter = 0.3f
-        )
-
+    fun `copyWithSeries updates series info`() {
         val original = Book(
             filePath = "/test.epub",
             fileName = "test.epub",
             title = "Test",
-            bookmarks = listOf(bookmark1, bookmark2)
+            series = null,
+            seriesIndex = null
         )
 
-        val updated = original.removeBookmark("bm-1")
+        val updated = original.copyWithSeries("Test Series", 2.0)
 
-        assertEquals(1, updated.bookmarks.size)
-        assertEquals("bm-2", updated.bookmarks[0].id)
+        assertEquals("Test Series", updated.series)
+        assertEquals(2.0, updated.seriesIndex)
     }
 
     @Test
-    fun `removeAnnotation filters out annotation by id`() {
-        val annotation1 = Annotation(
-            id = "ann-1",
-            bookId = "book-1",
-            chapterId = "ch1",
-            chapterIndex = 1,
-            startOffset = 0,
-            endOffset = 10,
-            selectedText = "Test 1"
-        )
-        val annotation2 = Annotation(
-            id = "ann-2",
-            bookId = "book-1",
-            chapterId = "ch2",
-            chapterIndex = 2,
-            startOffset = 0,
-            endOffset = 10,
-            selectedText = "Test 2"
-        )
-
+    fun `copyWithReadingSettings updates reading settings`() {
         val original = Book(
             filePath = "/test.epub",
             fileName = "test.epub",
             title = "Test",
-            annotations = listOf(annotation1, annotation2)
+            readingSettings = ReadingSettings()
         )
 
-        val updated = original.removeAnnotation("ann-1")
+        val newSettings = ReadingSettings(fontSize = 24, theme = ReadingTheme.Sepia)
+        val updated = original.copyWithReadingSettings(newSettings)
 
-        assertEquals(1, updated.annotations.size)
-        assertEquals("ann-2", updated.annotations[0].id)
+        assertEquals(24, updated.readingSettings.fontSize)
+        assertEquals(ReadingTheme.Sepia, updated.readingSettings.theme)
+    }
+
+    @Test
+    fun `isReading returns true for in-progress books`() {
+        val book = Book(
+            filePath = "/test.epub",
+            fileName = "test.epub",
+            title = "Test",
+            readingProgress = 0.5f
+        )
+
+        assertTrue(book.isReading)
+        assertFalse(book.isFinished)
+        assertFalse(book.isUnread)
+    }
+
+    @Test
+    fun `isFinished returns true for completed books`() {
+        val book = Book(
+            filePath = "/test.epub",
+            fileName = "test.epub",
+            title = "Test",
+            readingProgress = 1.0f
+        )
+
+        assertTrue(book.isFinished)
+        assertFalse(book.isReading)
+        assertFalse(book.isUnread)
+    }
+
+    @Test
+    fun `isUnread returns true for new books`() {
+        val book = Book(
+            filePath = "/test.epub",
+            fileName = "test.epub",
+            title = "Test",
+            readingProgress = 0.0f
+        )
+
+        assertTrue(book.isUnread)
+        assertFalse(book.isReading)
+        assertFalse(book.isFinished)
+    }
+
+    @Test
+    fun `progressPercentage returns correct percentage`() {
+        val book = Book(
+            filePath = "/test.epub",
+            fileName = "test.epub",
+            title = "Test",
+            readingProgress = 0.75f
+        )
+
+        assertEquals(75, book.progressPercentage)
     }
 }

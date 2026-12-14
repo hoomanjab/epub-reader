@@ -113,31 +113,31 @@ import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.delay
 import javax.inject.Inject
 
-// Data class for pending quote creation
+// Data class for pending quote creation with precise location
 data class QuoteCreationData(
     val selectedText: String,
     val chapterId: String,
     val chapterTitle: String,
     val chapterIndex: Int,
     val startOffset: Int,
-    val endOffset: Int
+    val endOffset: Int,
+    val cfi: String?,
+    val startCfi: String?,
+    val endCfi: String?,
+    val domPath: String?,
+    val textNodeIndex: Int?,
+    val beforeContext: String?,
+    val afterContext: String?
 )
 
 @Composable
 fun ReaderScreen(
     bookId: String,
+    quoteId: String? = null,
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: ReaderViewModel = hiltViewModel()
 ) {
-    // Get quoteId from navigation arguments
-    val navController = androidx.navigation.compose.rememberNavController()
-    val quoteId = navController.currentBackStackEntryAsState()?.value?.getString()?.let { route ->
-        // Parse quoteId from query parameters in the route
-        val uri = android.net.Uri.parse("epub://$route")
-        uri.getQueryParameter("quoteId")
-    }
-    
     val context = LocalContext.current
     val density = LocalDensity.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -325,9 +325,23 @@ fun ReaderScreen(
         }
     }
 
+    // Handle quote navigation - scroll to quote position when navigating from Quotes screen
+    DisposableEffect(Unit) {
+        viewModel.onNavigateToQuote = { quote ->
+            coroutineScope.launch {
+                // Small delay to ensure WebView has loaded the chapter
+                delay(500)
+                webView?.scrollToPosition(quote.positionInChapter)
+            }
+        }
+        onDispose {
+            viewModel.onNavigateToQuote = null
+        }
+    }
+
     // JavaScript interface for WebView
     val jsInterface = remember { 
-        ReaderJavaScriptInterface(viewModel, coroutineScope) { text, chapterId, chapterTitle, startOffset, endOffset, _ ->
+        ReaderJavaScriptInterface(viewModel, coroutineScope) { text, chapterId, chapterTitle, startOffset, endOffset, cfi, startCfi, endCfi, domPath, textNodeIndex, beforeContext, afterContext ->
             // Find the chapter index from the book
             val chapterIndex = book?.chapters?.indexOfFirst { it.id == chapterId } ?? 0
             pendingQuoteData = QuoteCreationData(
@@ -336,7 +350,14 @@ fun ReaderScreen(
                 chapterTitle = if (chapterTitle.isBlank()) "Chapter ${chapterIndex + 1}" else chapterTitle,
                 chapterIndex = chapterIndex,
                 startOffset = startOffset,
-                endOffset = endOffset
+                endOffset = endOffset,
+                cfi = cfi,
+                startCfi = startCfi,
+                endCfi = endCfi,
+                domPath = domPath,
+                textNodeIndex = textNodeIndex,
+                beforeContext = beforeContext,
+                afterContext = afterContext
             )
             quoteCreationSheetState.show()
         }
@@ -474,11 +495,12 @@ fun ReaderScreen(
                         /* Handled via text selection */
                     }
                     is ReaderToolbar.ToolbarAction.OnSaveQuoteClick -> {
-                        // Trigger quote creation from current selection
-                        // This will be handled by the text selection flow
-                        currentChapter?.let { chapter ->
-                            // The quote creation is triggered via text selection JS interface
-                            // This action serves as a manual trigger from the toolbar
+                        // Trigger quote creation from current text selection
+                        // The quote creation flow is triggered by text selection in the WebView
+                        if (pendingQuoteData != null) {
+                            quoteCreationSheetState.show()
+                        } else {
+                            viewModel.setError("Select text in the book to save a quote")
                         }
                     }
                 }
@@ -548,7 +570,14 @@ fun ReaderScreen(
                     chapterIndex = quoteData.chapterIndex + 1,
                     startOffset = quoteData.startOffset,
                     endOffset = quoteData.endOffset,
-                    onSave = { note, tags, color, themeName ->
+                    cfi = quoteData.cfi,
+                    startCfi = quoteData.startCfi,
+                    endCfi = quoteData.endCfi,
+                    domPath = quoteData.domPath,
+                    textNodeIndex = quoteData.textNodeIndex,
+                    beforeContext = quoteData.beforeContext,
+                    afterContext = quoteData.afterContext,
+                    onSave = { note, tags, color, themeName, cfi, startCfi, endCfi, domPath, textNodeIndex, beforeContext, afterContext ->
                         viewModel.addQuote(
                             chapterId = quoteData.chapterId,
                             chapterIndex = quoteData.chapterIndex,
@@ -559,7 +588,14 @@ fun ReaderScreen(
                             note = note,
                             tags = tags,
                             color = color,
-                            themeName = themeName
+                            themeName = themeName,
+                            cfi = cfi,
+                            startCfi = startCfi,
+                            endCfi = endCfi,
+                            domPath = domPath,
+                            textNodeIndex = textNodeIndex,
+                            beforeContext = beforeContext,
+                            afterContext = afterContext
                         )
                     },
                     onDismiss = {
@@ -649,14 +685,32 @@ fun ReaderScreen(
 class ReaderJavaScriptInterface(
     private val viewModel: ReaderViewModel,
     private val coroutineScope: CoroutineScope,
-    private val onTextSelectedForQuote: (String, String, String, Int, Int, Int) -> Unit
+    private val onTextSelectedForQuote: (String, String, String, Int, Int, String?, String?, String?, String?, Int?, String?, String?) -> Unit
 ) {
     @JavascriptInterface
-    fun onTextSelected(text: String, startOffset: Int, endOffset: Int, chapterId: String) {
+    fun onTextSelected(
+        text: String,
+        startOffset: Int,
+        endOffset: Int,
+        chapterId: String,
+        cfi: String?,
+        startCfi: String?,
+        endCfi: String?,
+        domPath: String?,
+        textNodeIndex: Int?,
+        beforeContext: String?,
+        afterContext: String?
+    ) {
         coroutineScope.launch {
             // Get chapter title from the document
             val chapterTitle = getChapterTitleFromDocument()
-            onTextSelectedForQuote(text, chapterId, chapterTitle, startOffset, endOffset, 0) // chapterIndex will be set by Android side
+            onTextSelectedForQuote(
+                text, chapterId, chapterTitle,
+                startOffset, endOffset,
+                cfi, startCfi, endCfi,
+                domPath, textNodeIndex,
+                beforeContext, afterContext
+            )
         }
     }
 
@@ -796,7 +850,7 @@ class ReaderWebView(
                     }
                 });
 
-                // Text selection
+                // Text selection with precise location
                 document.addEventListener('selectionchange', function() {
                     var selection = window.getSelection();
                     if (selection && selection.rangeCount > 0) {
@@ -804,7 +858,37 @@ class ReaderWebView(
                         var text = selection.toString().trim();
                         if (text.length > 0 && window.Android.onTextSelected) {
                             var chapterId = getCurrentChapterId();
-                            window.Android.onTextSelected(text, range.startOffset, range.endOffset, chapterId);
+                            
+                            // Generate CFI for the selection
+                            var cfi = generateCFI(range);
+                            var startCfi = generateCFI(range.cloneRange());
+                            startCfi.collapse(true);
+                            var endCfi = generateCFI(range.cloneRange());
+                            endCfi.collapse(false);
+                            
+                            // Get DOM path
+                            var domPath = getDomPath(range.startContainer);
+                            
+                            // Get text node index
+                            var textNodeIndex = getTextNodeIndex(range.startContainer);
+                            
+                            // Get surrounding context (100 chars before and after)
+                            var beforeContext = getSurroundingText(range.startContainer, range.startOffset, -100);
+                            var afterContext = getSurroundingText(range.endContainer, range.endOffset, 100);
+                            
+                            window.Android.onTextSelected(
+                                text,
+                                range.startOffset,
+                                range.endOffset,
+                                chapterId,
+                                cfi,
+                                startCfi.toString(),
+                                endCfi.toString(),
+                                domPath,
+                                textNodeIndex,
+                                beforeContext,
+                                afterContext
+                            );
                         }
                     }
                 });
@@ -820,6 +904,107 @@ class ReaderWebView(
                 function getCurrentChapterId() {
                     var meta = document.querySelector('meta[name="chapter-id"]');
                     return meta ? meta.getAttribute('content') : '';
+                }
+
+                // Generate EPUB CFI for a range
+                function generateCFI(range) {
+                    var cfi = '';
+                    var startContainer = range.startContainer;
+                    var startOffset = range.startOffset;
+                    
+                    // Walk up to the body element
+                    var path = [];
+                    var node = startContainer;
+                    while (node && node !== document.body) {
+                        var parent = node.parentNode;
+                        if (!parent) break;
+                        
+                        var index = Array.from(parent.childNodes).indexOf(node) + 1;
+                        if (index >= 0) {
+                            path.unshift(index);
+                        }
+                        node = parent;
+                    }
+                    
+                    // Build CFI
+                    cfi = 'epubcfi(/';
+                    for (var i = 0; i < path.length; i++) {
+                        cfi += path[i];
+                        if (i < path.length - 1) cfi += '/';
+                    }
+                    
+                    // Add text offset if it's a text node
+                    if (startContainer.nodeType === Node.TEXT_NODE) {
+                        cfi += ',' + startOffset;
+                    }
+                    
+                    cfi += ')';
+                    return cfi;
+                }
+
+                // Get DOM path as string
+                function getDomPath(node) {
+                    var path = [];
+                    while (node && node !== document.body) {
+                        var parent = node.parentNode;
+                        if (!parent) break;
+                        
+                        var tagName = node.nodeName.toLowerCase();
+                        var index = Array.from(parent.childNodes).indexOf(node) + 1;
+                        path.unshift(tagName + '[' + index + ']');
+                        node = parent;
+                    }
+                    return path.join('>');
+                }
+
+                // Get text node index within parent
+                function getTextNodeIndex(node) {
+                    if (!node.parentNode) return 0;
+                    var textNodes = Array.from(node.parentNode.childNodes).filter(function(n) {
+                        return n.nodeType === Node.TEXT_NODE;
+                    });
+                    return textNodes.indexOf(node);
+                }
+
+                // Get surrounding text context
+                function getSurroundingText(container, offset, length) {
+                    var text = '';
+                    var node = container;
+                    var currentOffset = offset;
+                    
+                    if (length > 0) {
+                        // Get text after offset
+                        if (node.nodeType === Node.TEXT_NODE) {
+                            text = node.textContent.substring(offset, offset + length);
+                        }
+                        var remaining = length - text.length;
+                        var nextNode = node.nextSibling;
+                        while (remaining > 0 && nextNode) {
+                            if (nextNode.nodeType === Node.TEXT_NODE) {
+                                var add = nextNode.textContent.substring(0, remaining);
+                                text += add;
+                                remaining -= add.length;
+                            }
+                            nextNode = nextNode.nextSibling;
+                        }
+                    } else {
+                        // Get text before offset
+                        if (node.nodeType === Node.TEXT_NODE) {
+                            var start = Math.max(0, offset + length);
+                            text = node.textContent.substring(start, offset);
+                        }
+                        var remaining = -length - text.length;
+                        var prevNode = node.previousSibling;
+                        while (remaining > 0 && prevNode) {
+                            if (prevNode.nodeType === Node.TEXT_NODE) {
+                                var add = prevNode.textContent.substring(Math.max(0, prevNode.textContent.length + remaining));
+                                text = add + text;
+                                remaining += add.length;
+                            }
+                            prevNode = prevNode.previousSibling;
+                        }
+                    }
+                    return text;
                 }
             })();
         """.trimIndent()

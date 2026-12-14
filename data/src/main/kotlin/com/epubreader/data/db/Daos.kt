@@ -47,6 +47,10 @@ interface BookDao {
     @Query("SELECT * FROM books ORDER BY lastReadDate DESC LIMIT :limit OFFSET :offset")
     fun getBooksPaginated(limit: Int, offset: Int): Flow<List<BookEntity>>
 
+    /** Filter books at SQL level for better performance with large libraries */
+    @RawQuery
+    fun getAllBooksFiltered(query: SimpleSQLiteQuery): Flow<List<BookEntity>>
+
     @RawQuery
     fun getBooksRaw(query: SimpleSQLiteQuery): Flow<List<BookEntity>>
 
@@ -182,6 +186,9 @@ interface QuoteDao {
 
     @Query("SELECT * FROM quotes ORDER BY createdAt DESC LIMIT :limit OFFSET :offset")
     fun getAllQuotesPaginated(limit: Int, offset: Int): Flow<List<QuoteEntity>>
+
+    @Query("SELECT * FROM quotes ORDER BY createdAt DESC LIMIT :limit OFFSET :offset")
+    fun observeAllQuotesPaginated(limit: Int, offset: Int): Flow<List<QuoteEntity>>
 
     @Query("SELECT * FROM quotes WHERE selectedText LIKE '%' || :query || '%' OR note LIKE '%' || :query || '%' ORDER BY createdAt DESC")
     fun searchQuotes(query: String): Flow<List<QuoteEntity>>

@@ -3,6 +3,7 @@ package com.epubreader.core.domain
 import androidx.compose.ui.graphics.Color
 import kotlinx.datetime.LocalDateTime
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerialName
 
 @Serializable
 data class Book(
@@ -29,8 +30,10 @@ data class Book(
     val dateAdded: LocalDateTime = LocalDateTime.now(),
     val isFavorite: Boolean = false,
     val readingSettings: ReadingSettings = ReadingSettings(),
-    // annotations and bookmarks are loaded separately from repositories
-    // they are not stored in the book entity to avoid duplication
+    // Chapters and quotes are loaded separately from repositories/parser
+    // They are not persisted in the Book entity
+    val chapters: List<EpubChapter> = emptyList(),
+    val quotes: List<Quote> = emptyList(),
 ) {
     fun copyWithProgress(
         chapterIndex: Int,
@@ -113,26 +116,26 @@ data class ReadingSettings(
         copy(customBackgroundColor = bg, customTextColor = text, customAccentColor = accent)
 }
 
-enum class ReadingTheme(@Serializable(with = EnumNameSerializer::class) val name: String) {
-    Light("Light"),
-    Dark("Dark"),
-    Sepia("Sepia"),
-    System("System"),
-    Custom("Custom")
+enum class ReadingTheme {
+    @SerialName("Light") Light,
+    @SerialName("Dark") Dark,
+    @SerialName("Sepia") Sepia,
+    @SerialName("System") System,
+    @SerialName("Custom") Custom
 }
 
-enum class TextAlignment(@Serializable(with = EnumNameSerializer::class) val name: String) {
-    Left("Left"),
-    Center("Center"),
-    Right("Right"),
-    Justified("Justified")
+enum class TextAlignment {
+    @SerialName("Left") Left,
+    @SerialName("Center") Center,
+    @SerialName("Right") Right,
+    @SerialName("Justified") Justified
 }
 
-enum class PageTurnAnimation(@Serializable(with = EnumNameSerializer::class) val name: String) {
-    None("None"),
-    Slide("Slide"),
-    Curl("Curl"),
-    Fade("Fade")
+enum class PageTurnAnimation {
+    @SerialName("None") None,
+    @SerialName("Slide") Slide,
+    @SerialName("Curl") Curl,
+    @SerialName("Fade") Fade
 }
 
 @Serializable
@@ -194,13 +197,13 @@ data class Annotation(
     fun copyWithColor(newColor: AnnotationColor): Annotation = copy(color = newColor, updatedAt = LocalDateTime.now())
 }
 
-enum class AnnotationColor(@Serializable(with = EnumNameSerializer::class) val name: String, val color: Int) {
-    Yellow("Yellow", 0xFFFFFF00.toInt()),
-    Green("Green", 0xFF00FF00.toInt()),
-    Blue("Blue", 0xFF0000FF.toInt()),
-    Pink("Pink", 0xFFFF00FF.toInt()),
-    Orange("Orange", 0xFFFFA500.toInt()),
-    Red("Red", 0xFFFF0000.toInt())
+enum class AnnotationColor(val color: Int) {
+    @SerialName("Yellow") Yellow(0xFFFFFF00.toInt()),
+    @SerialName("Green") Green(0xFF00FF00.toInt()),
+    @SerialName("Blue") Blue(0xFF0000FF.toInt()),
+    @SerialName("Pink") Pink(0xFFFF00FF.toInt()),
+    @SerialName("Orange") Orange(0xFFFFA500.toInt()),
+    @SerialName("Red") Red(0xFFFF0000.toInt())
 }
 
 @Serializable
@@ -230,6 +233,7 @@ data class Quote(
     val chapterTitle: String,
     val startOffset: Int,
     val endOffset: Int,
+    val positionInChapter: Float,
     val selectedText: String,
     val note: String? = null,
     val tags: List<String> = emptyList(),
@@ -237,7 +241,15 @@ data class Quote(
     val themeName: String = "Classic",
     val createdAt: LocalDateTime = LocalDateTime.now(),
     val updatedAt: LocalDateTime = LocalDateTime.now(),
-    val isFavorite: Boolean = false
+    val isFavorite: Boolean = false,
+    // Precise location fields for reliable navigation
+    val cfi: String? = null,
+    val startCfi: String? = null,
+    val endCfi: String? = null,
+    val domPath: String? = null,
+    val textNodeIndex: Int? = null,
+    val beforeContext: String? = null,
+    val afterContext: String? = null
 ) {
     init {
         require(startOffset >= 0) { "startOffset must be >= 0" }
@@ -245,6 +257,7 @@ data class Quote(
         require(selectedText.isNotEmpty()) { "selectedText cannot be empty" }
         require(chapterIndex >= 0) { "chapterIndex must be >= 0" }
         require(chapterTitle.isNotEmpty()) { "chapterTitle cannot be empty" }
+        require(positionInChapter >= 0f && positionInChapter <= 1f) { "positionInChapter must be in [0, 1]" }
     }
 
     val length: Int get() = endOffset - startOffset
@@ -258,15 +271,15 @@ data class Quote(
     fun copyWithFavorite(isFavorite: Boolean): Quote = copy(isFavorite = isFavorite, updatedAt = LocalDateTime.now())
 }
 
-enum class QuoteColor(@Serializable(with = EnumNameSerializer::class) val name: String, val color: Int) {
-    Yellow("Yellow", 0xFFFFFF00.toInt()),
-    Green("Green", 0xFF00FF00.toInt()),
-    Blue("Blue", 0xFF0000FF.toInt()),
-    Pink("Pink", 0xFFFF00FF.toInt()),
-    Orange("Orange", 0xFFFFA500.toInt()),
-    Red("Red", 0xFFFF0000.toInt()),
-    Purple("Purple", 0xFF800080.toInt()),
-    Teal("Teal", 0xFF008080.toInt())
+enum class QuoteColor(val color: Int) {
+    @SerialName("Yellow") Yellow(0xFFFFFF00.toInt()),
+    @SerialName("Green") Green(0xFF00FF00.toInt()),
+    @SerialName("Blue") Blue(0xFF0000FF.toInt()),
+    @SerialName("Pink") Pink(0xFFFF00FF.toInt()),
+    @SerialName("Orange") Orange(0xFFFFA500.toInt()),
+    @SerialName("Red") Red(0xFFFF0000.toInt()),
+    @SerialName("Purple") Purple(0xFF800080.toInt()),
+    @SerialName("Teal") Teal(0xFF008080.toInt())
 }
 
 @Serializable
@@ -323,41 +336,23 @@ data class LibraryFilter(
     fun copyWithFavoritesOnly(only: Boolean): LibraryFilter = copy(favoritesOnly = only)
 }
 
-enum class SortBy(@Serializable(with = EnumNameSerializer::class) val name: String) {
-    Title("Title"),
-    Author("Author"),
-    RecentlyRead("Recently Read"),
-    DateAdded("Date Added"),
-    Progress("Progress"),
-    FileSize("File Size"),
-    Series("Series")
+enum class SortBy {
+    @SerialName("Title") Title,
+    @SerialName("Author") Author,
+    @SerialName("Recently Read") RecentlyRead,
+    @SerialName("Date Added") DateAdded,
+    @SerialName("Progress") Progress,
+    @SerialName("File Size") FileSize,
+    @SerialName("Series") Series
 }
 
-enum class SortOrder(@Serializable(with = EnumNameSerializer::class) val name: String) {
-    Ascending("Ascending"),
-    Descending("Descending")
+enum class SortOrder {
+    @SerialName("Ascending") Ascending,
+    @SerialName("Descending") Descending
 }
 
-enum class ReadingStatus(@Serializable(with = EnumNameSerializer::class) val name: String) {
-    Unread("Unread"),
-    Reading("Reading"),
-    Finished("Finished")
-}
-
-private class EnumNameSerializer<T : Enum<T>>(private val enumValues: Array<T>) : kotlinx.serialization.KSerializer<T> {
-    override val descriptor: kotlinx.serialization.descriptors.SerialDescriptor =
-        kotlinx.serialization.descriptors.PrimitiveSerialDescriptor("Enum", kotlinx.serialization.descriptors.PrimitiveKind.STRING)
-
-    override fun serialize(encoder: kotlinx.serialization.Encoder, value: T) {
-        encoder.encodeString(value.name)
-    }
-
-    override fun deserialize(decoder: kotlinx.serialization.Decoder): T {
-        val name = decoder.decodeString()
-        return enumValues.first { it.name == name }
-    }
-}
-
-inline fun <reified T : Enum<T>> EnumNameSerializer<T>(): EnumNameSerializer<T> {
-    return EnumNameSerializer<T>(T::class.java.enumConstants)
+enum class ReadingStatus {
+    @SerialName("Unread") Unread,
+    @SerialName("Reading") Reading,
+    @SerialName("Finished") Finished
 }

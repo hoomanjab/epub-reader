@@ -30,11 +30,19 @@ class GetQuotesForReadingUseCase @Inject constructor(
 class GetAllQuotesUseCase @Inject constructor(
     private val quoteRepository: QuoteRepository
 ) {
+    private val pageSize = 100
+
     operator fun invoke(): Result<List<Quote>> {
-        return quoteRepository.getAllQuotesPaginated(Int.MAX_VALUE, 0)
+        return quoteRepository.getAllQuotesPaginated(pageSize, 0)
+    }
+
+    suspend fun getPage(limit: Int, offset: Int): Result<List<Quote>> {
+        return quoteRepository.getAllQuotesPaginated(limit, offset)
     }
 
     fun observeAll() = quoteRepository.observeAllQuotes()
+
+    fun observeAllPaginated(limit: Int, offset: Int) = quoteRepository.observeAllQuotesPaginated(limit, offset)
 
     suspend fun getFavorites(): Result<List<Quote>> {
         return quoteRepository.getAllFavoriteQuotes()

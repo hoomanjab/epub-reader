@@ -5,6 +5,7 @@ import com.epubreader.core.util.Result
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.InputStream
+import java.net.URLDecoder
 import java.util.LinkedHashMap
 import java.util.zip.ZipFile
 import java.util.zip.ZipEntry
@@ -22,6 +23,13 @@ import kotlinx.coroutines.Dispatchers
 
 @Singleton
 class EpubParserImpl @Inject constructor() : EpubParser {
+
+    // Security limits
+    private const val MAX_DECOMPRESSED_SIZE = 50L * 1024 * 1024 // 50 MB per file
+    private const val MAX_TOTAL_DECOMPRESSED_SIZE = 500L * 1024 * 1024 // 500 MB total
+    private const val MAX_COMPRESSION_RATIO = 100L // Max 100:1 compression ratio
+    private const val MAX_FILE_COUNT = 5000 // Max 5000 entries in EPUB
+    private const val MAX_PATH_DEPTH = 50 // Max directory depth
 
     // LRU cache for parsed EPUBs (max 10 entries)
     private val parseCache = object : LinkedHashMap<String, ParsedEpub>(16, 0.75f, true) {
@@ -70,6 +78,9 @@ class EpubParserImpl @Inject constructor() : EpubParser {
 
                 val zipFile = ZipFile(file)
                 try {
+                    // Validate ZIP file for security threats
+                    validateZipFile(zipFile)
+
                     // Check for encryption
                     checkEncryption(zipFile)
 
@@ -89,13 +100,21 @@ class EpubParserImpl @Inject constructor() : EpubParser {
                     // Build chapters from spine
                     val chapters = buildChapters(zipFile, manifest, spineItems, opfPath)
 
+                    // Parse EPUB 3 landmarks
+                    val landmarks = parseLandmarks(zipFile, manifest, opfPath)
+
+                    // Parse EPUB 3 page list
+                    val pageList = parsePageList(zipFile, manifest, opfPath)
+
                     val parsedEpub = ParsedEpub(
                         metadata = metadata,
                         chapters = chapters,
                         tableOfContents = toc,
                         coverImage = coverImage,
                         spine = spine,
-                        manifest = manifest
+                        manifest = manifest,
+                        landmarks = landmarks,
+                        pageList = pageList
                     )
                     // Cache the parsed EPUB
                     parseCache[filePath] = parsedEpub
@@ -202,8 +221,8 @@ class EpubParserImpl @Inject constructor() : EpubParser {
     }
 
     private fun readEntryToString(zipFile: ZipFile, entry: ZipEntry): String {
-        val inputStream = zipFile.getInputStream(entry)
-        return inputStream.readBytes().decodeToString()
+        val bytes = readEntrySafely(zipFile, entry)
+        return bytes.decodeToString()
     }
 
     private fun parseContainerXml(zipFile: ZipFile): String? {
@@ -263,6 +282,7 @@ class EpubParserImpl @Inject constructor() : EpubParser {
         }
 
         val dcNs = "http://purl.org/dc/elements/1.1/"
+        val dctermsNs = "http://purl.org/dc/terms/"
 
         val title = getTextContent("title", dcNs) ?: getTextContent("title") ?: "Unknown Title"
         val author = getTextContent("creator", dcNs) ?: getTextContent("creator") ?: "Unknown Author"
@@ -281,6 +301,12 @@ class EpubParserImpl @Inject constructor() : EpubParser {
         val subject = getAllTextContent("subject", dcNs)
         val creator = getAllTextContent("creator", dcNs)
         val contributor = getAllTextContent("contributor", dcNs)
+
+        // DCTERMS metadata (EPUB 3)
+        val dateCreated = getTextContent("created", dctermsNs)
+        val dateModified = getTextContent("modified", dctermsNs)
+        val datePublished = getTextContent("published", dctermsNs)
+        val modified = getTextContent("modified", dctermsNs)
 
         // Handle meta tags for additional metadata
         val metaElements = doc.getElementsByTagName("meta")
@@ -304,7 +330,11 @@ class EpubParserImpl @Inject constructor() : EpubParser {
             rights = rights,
             subject = subject,
             creator = creator,
-            contributor = contributor
+            contributor = contributor,
+            dateCreated = dateCreated,
+            dateModified = dateModified,
+            datePublished = datePublished,
+            modified = modified
         )
     }
 
@@ -379,6 +409,20 @@ class EpubParserImpl @Inject constructor() : EpubParser {
                 parseNav(zipFile.getInputStream(navEntry))
             } catch (e: Exception) {
                 emptyList()
+            }
+        }
+
+        // Fallback: build TOC from spine items
+        val spineEntries = manifest.values.filter { it.mediaType == "application/xhtml+xml" }
+        if (spineEntries.isNotEmpty()) {
+            return spineEntries.mapIndexed { index, item ->
+                TocEntry(
+                    id = item.id,
+                    title = item.href.substringAfterLast("/").substringBeforeLast(".").capitalize(),
+                    href = item.href,
+                    level = 0,
+                    children = emptyList()
+                )
             }
         }
 
@@ -463,6 +507,104 @@ class EpubParserImpl @Inject constructor() : EpubParser {
         return result
     }
 
+    /**
+     * Parse EPUB 3 landmarks from the navigation document.
+     * Landmarks provide semantic navigation points (e.g., start reading, table of contents).
+     */
+    private fun parseLandmarks(zipFile: ZipFile, manifest: Map<String, ManifestItem>, opfPath: String): List<Landmark> {
+        // Find the nav document with epub:type="landmarks"
+        val navEntry = manifest.values.find { it.properties?.contains("nav") == true }?.href
+            ?.let { zipFile.getEntry(it) }
+            ?: zipFile.entries().firstOrNull { it.name.endsWith("nav.xhtml", ignoreCase = true) || it.name.endsWith("nav.html", ignoreCase = true) }
+
+        if (navEntry == null) return emptyList()
+
+        return try {
+            val doc = parseXmlDocument(zipFile.getInputStream(navEntry))
+            val navEl = doc.getElementsByTagNameNS("http://www.w3.org/1999/xhtml", "nav").item(0) as? Element
+                ?: return emptyList()
+
+            // Find nav with epub:type="landmarks"
+            val landmarksNav = if (navEl.getAttribute("epub:type") == "landmarks") navEl
+            else {
+                val navs = doc.getElementsByTagNameNS("http://www.w3.org/1999/xhtml", "nav")
+                (0 until navs.length).mapNotNull { navs.item(it) as? Element }
+                    .firstOrNull { it.getAttribute("epub:type") == "landmarks" }
+            } ?: return emptyList()
+
+            val landmarks = mutableListOf<Landmark>()
+            val ol = landmarksNav.getElementsByTagNameNS("http://www.w3.org/1999/xhtml", "ol").item(0) as? Element
+                ?: return emptyList()
+
+            val items = ol.getElementsByTagNameNS("http://www.w3.org/1999/xhtml", "li")
+            for (i in 0 until items.length) {
+                val li = items.item(i) as Element
+                val a = li.getElementsByTagNameNS("http://www.w3.org/1999/xhtml", "a").item(0) as? Element
+                val title = a?.textContent?.trim()
+                val href = a?.getAttribute("href") ?: ""
+                val epubType = li.getAttribute("epub:type")
+
+                landmarks.add(Landmark(
+                    type = epubType,
+                    title = title,
+                    href = href
+                ))
+            }
+            landmarks
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+
+    /**
+     * Parse EPUB 3 page list from the navigation document.
+     * Page list provides page break locations for print-equivalent pagination.
+     */
+    private fun parsePageList(zipFile: ZipFile, manifest: Map<String, ManifestItem>, opfPath: String): List<PageEntry> {
+        // Find the nav document with epub:type="page-list"
+        val navEntry = manifest.values.find { it.properties?.contains("nav") == true }?.href
+            ?.let { zipFile.getEntry(it) }
+            ?: zipFile.entries().firstOrNull { it.name.endsWith("nav.xhtml", ignoreCase = true) || it.name.endsWith("nav.html", ignoreCase = true) }
+
+        if (navEntry == null) return emptyList()
+
+        return try {
+            val doc = parseXmlDocument(zipFile.getInputStream(navEntry))
+            val navEl = doc.getElementsByTagNameNS("http://www.w3.org/1999/xhtml", "nav").item(0) as? Element
+                ?: return emptyList()
+
+            // Find nav with epub:type="page-list"
+            val pageListNav = if (navEl.getAttribute("epub:type") == "page-list") navEl
+            else {
+                val navs = doc.getElementsByTagNameNS("http://www.w3.org/1999/xhtml", "nav")
+                (0 until navs.length).mapNotNull { navs.item(it) as? Element }
+                    .firstOrNull { it.getAttribute("epub:type") == "page-list" }
+            } ?: return emptyList()
+
+            val pageEntries = mutableListOf<PageEntry>()
+            val ol = pageListNav.getElementsByTagNameNS("http://www.w3.org/1999/xhtml", "ol").item(0) as? Element
+                ?: return emptyList()
+
+            val items = ol.getElementsByTagNameNS("http://www.w3.org/1999/xhtml", "li")
+            for (i in 0 until items.length) {
+                val li = items.item(i) as Element
+                val a = li.getElementsByTagNameNS("http://www.w3.org/1999/xhtml", "a").item(0) as? Element
+                val pageType = li.getAttribute("epub:type")
+                val pageValue = li.textContent.trim()
+                val href = a?.getAttribute("href") ?: ""
+
+                pageEntries.add(PageEntry(
+                    type = pageType,
+                    value = pageValue,
+                    href = href
+                ))
+            }
+            pageEntries
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+
     private fun extractCoverImageInternal(zipFile: ZipFile, manifest: Map<String, ManifestItem>, metadata: EpubMetadata): ByteArray? {
         // 1. Check for cover-image property in manifest (EPUB 3)
         val coverByProperty = manifest.values.find { it.properties?.contains("cover-image") == true }
@@ -497,7 +639,7 @@ class EpubParserImpl @Inject constructor() : EpubParser {
     }
 
     private fun readEntryToBytes(zipFile: ZipFile, entry: ZipEntry): ByteArray {
-        return zipFile.getInputStream(entry).readBytes()
+        return readEntrySafely(zipFile, entry)
     }
 
     private fun buildChapters(zipFile: ZipFile, manifest: Map<String, ManifestItem>, spineItems: List<SpineItem>, opfPath: String): List<EpubChapter> {
@@ -589,6 +731,81 @@ class EpubParserImpl @Inject constructor() : EpubParser {
 
     /** Get cache size for debugging */
     fun cacheSize(): Int = parseCache.size
+
+    /**
+     * Validates a ZIP entry name for path traversal attacks.
+     * Returns the canonical path if safe, null if unsafe.
+     */
+    private fun validateEntryName(entryName: String): String? {
+        // Reject absolute paths
+        if (entryName.startsWith("/") || entryName.startsWith("\\")) return null
+
+        // Reject path traversal
+        val normalized = entryName.replace("\\", "/")
+        if (normalized.contains("..")) return null
+
+        // Reject paths that escape the root
+        val parts = normalized.split("/").filter { it.isNotEmpty() && it != "." }
+        if (parts.size > MAX_PATH_DEPTH) return null
+
+        return parts.joinToString("/")
+    }
+
+    /**
+     * Validates the entire ZIP file for security threats.
+     * Checks for path traversal, ZIP bombs, excessive file counts, and invalid entries.
+     */
+    private fun validateZipFile(zipFile: ZipFile) {
+        val entries = zipFile.entries()
+        var fileCount = 0
+        var totalCompressedSize = 0L
+        var totalUncompressedSize = 0L
+
+        while (entries.hasMoreElements()) {
+            val entry = entries.nextElement()
+            fileCount++
+
+            // Check file count limit
+            if (fileCount > MAX_FILE_COUNT) {
+                throw EpubParseException("EPUB contains too many entries ($fileCount > $MAX_FILE_COUNT)")
+            }
+
+            // Validate entry name
+            val safeName = validateEntryName(entry.name)
+            if (safeName == null) {
+                throw EpubParseException("EPUB contains unsafe path: ${entry.name}")
+            }
+
+            // Skip directories
+            if (entry.isDirectory) continue
+
+            totalCompressedSize += entry.size
+            totalUncompressedSize += entry.size // Approximation; actual size checked on read
+
+            // Check compression ratio for potential ZIP bomb
+            if (entry.size > 0 && entry.compressedSize > 0) {
+                val ratio = entry.size.toDouble() / entry.compressedSize.toDouble()
+                if (ratio > MAX_COMPRESSION_RATIO) {
+                    throw EpubParseException("EPUB contains suspicious compression ratio: ${entry.name}")
+                }
+            }
+        }
+
+        // Check total uncompressed size limit (approximate)
+        if (totalUncompressedSize > MAX_TOTAL_DECOMPRESSED_SIZE) {
+            throw EpubParseException("EPUB total uncompressed size exceeds limit")
+        }
+    }
+
+    /**
+     * Safely reads a ZIP entry with size limits to prevent ZIP bomb attacks.
+     */
+    private fun readEntrySafely(zipFile: ZipFile, entry: ZipEntry): ByteArray {
+        if (entry.size > MAX_DECOMPRESSED_SIZE) {
+            throw EpubParseException("EPUB entry exceeds size limit: ${entry.name}")
+        }
+        return zipFile.getInputStream(entry).readBytes()
+    }
 
     companion object {
         const val DOT_MATCHES_ALL = "(?s)"

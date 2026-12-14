@@ -82,7 +82,7 @@ A modern, feature-rich EPUB reader for Android built with Clean Architecture, MV
 
 | Category | Technology |
 |----------|------------|
-| Language | Kotlin 2.0 |
+| Language | Kotlin 1.9.20 |
 | Build | Gradle Kotlin DSL (KTS) |
 | UI | Jetpack Compose, Material 3 |
 | Architecture | Clean Architecture, MVVM |

@@ -18,7 +18,9 @@ class LibraryViewModel @Inject constructor(
     private val searchBooksUseCase: SearchBooksUseCase,
     private val deleteBookUseCase: DeleteBookUseCase,
     private val toggleFavoriteUseCase: ToggleFavoriteUseCase,
-    private val addBookUseCase: AddBookUseCase
+    private val addBookUseCase: AddBookUseCase,
+    private val getBooksPaginatedUseCase: GetBooksPaginatedUseCase,
+    private val getBookCountUseCase: GetBookCountUseCase
 ) : ViewModel() {
 
     private val _books = MutableStateFlow<List<Book>>(emptyList())
@@ -30,25 +32,74 @@ class LibraryViewModel @Inject constructor(
     private val _isLoading = MutableStateFlow(false)
     val isLoading = _isLoading.asStateFlow()
 
+    private val _isLoadingMore = MutableStateFlow(false)
+    val isLoadingMore = _isLoadingMore.asStateFlow()
+
     private val _error = MutableStateFlow<String?>(null)
     val error = _error.asStateFlow().distinctUntilChanged()
 
-    fun loadBooks(filter: LibraryFilter = _filter.value) {
+    // Pagination state
+    private var currentPage = 0
+    private val pageSize = 20
+    private var hasMore = true
+    private var totalBookCount = 0
+    private var _currentFilter = LibraryFilter()
+
+    fun loadBooks(filter: LibraryFilter = _filter.value, reset: Boolean = true) {
+        if (reset) {
+            currentPage = 0
+            hasMore = true
+            _books.value = emptyList()
+            _currentFilter = filter
+        } else {
+            _currentFilter = filter
+        }
         _isLoading.value = true
         _error.value = null
         viewModelScope.launch {
-            val result = getBooksUseCase(filter)
+            val result = getBooksUseCase(_currentFilter)
             result.fold(
-                onSuccess = { _books.value = it },
+                onSuccess = { allBooks ->
+                    // Only keep the first page in memory; loadMoreBooks() loads the rest
+                    val firstPage = allBooks.take(pageSize)
+                    _books.value = firstPage
+                    hasMore = allBooks.size > pageSize
+                    currentPage = 1
+                },
                 onFailure = { _error.value = it.message }
             )
             _isLoading.value = false
         }
     }
 
+    fun loadMoreBooks() {
+        if (_isLoading.value || _isLoadingMore.value || !hasMore) return
+
+        _isLoadingMore.value = true
+        viewModelScope.launch {
+            val result = getBooksUseCase(
+                _currentFilter.copy(),
+                offset = currentPage * pageSize
+            )
+            result.fold(
+                onSuccess = { moreBooks ->
+                    if (moreBooks.isEmpty()) {
+                        hasMore = false
+                    } else {
+                        _books.value = _books.value + moreBooks
+                        currentPage++
+                        hasMore = moreBooks.size >= pageSize
+                    }
+                },
+                onFailure = { _error.value = it.message }
+            )
+            _isLoadingMore.value = false
+        }
+    }
+
     fun setFilter(newFilter: LibraryFilter) {
         _filter.value = newFilter
-        loadBooks(newFilter)
+        loadBooks(newFilter, reset = true)
     }
 
     fun search(query: String) {
@@ -74,7 +125,7 @@ class LibraryViewModel @Inject constructor(
         viewModelScope.launch {
             val result = deleteBookUseCase(book)
             result.onFailure { _error.value = it.message }
-            loadBooks()
+            loadBooks(reset = true)
         }
     }
 
@@ -95,7 +146,7 @@ class LibraryViewModel @Inject constructor(
         viewModelScope.launch {
             val result = addBookUseCase(filePath, fileName)
             result.fold(
-                onSuccess = { loadBooks() },
+                onSuccess = { loadBooks(reset = true) },
                 onFailure = { _error.value = it.message; _isLoading.value = false }
             )
         }
@@ -109,6 +160,7 @@ class LibraryViewModel @Inject constructor(
 @HiltViewModel
 class BookDetailViewModel @Inject constructor(
     private val getBookUseCase: GetBookUseCase,
+    private val getChaptersForBookUseCase: GetChaptersForBookUseCase,
     private val updateBookProgressUseCase: UpdateBookProgressUseCase,
     private val getAnnotationsUseCase: GetAnnotationsUseCase,
     private val addAnnotationUseCase: AddAnnotationUseCase,
@@ -136,9 +188,26 @@ class BookDetailViewModel @Inject constructor(
             val bookResult = getBookUseCase(bookId)
             bookResult.fold(
                 onSuccess = { book ->
-                    book?.let { _book.value = it }
-                    loadAnnotations(bookId)
-                    loadBookmarks(bookId)
+                    book?.let { book ->
+                        // Load chapters from EPUB parser
+                        val chaptersResult = getChaptersForBookUseCase(book.filePath)
+                        chaptersResult.fold(
+                            onSuccess = { chapters ->
+                                val bookWithChapters = book.copy(chapters = chapters)
+                                _book.value = bookWithChapters
+                                loadAnnotations(bookWithChapters.id)
+                                loadBookmarks(bookWithChapters.id)
+                            },
+                            onFailure = {
+                                // Fall back to book without chapters
+                                _book.value = book
+                                loadAnnotations(book.id)
+                                loadBookmarks(book.id)
+                            }
+                        )
+                    } ?: run {
+                        _error.value = null // Book not found is not an error state for detail screen
+                    }
                 },
                 onFailure = { /* handle error */ }
             )

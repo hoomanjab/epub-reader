@@ -25,6 +25,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.lifecycle.viewModelScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -53,15 +54,20 @@ import androidx.compose.material.icons.filled.Tag
 import com.epubreader.core.domain.Quote
 import com.epubreader.core.domain.QuoteColor
 import com.epubreader.core.domain.QuoteTheme
+import com.epubreader.reader.usecase.DeleteQuoteWhileReadingUseCase
 import com.epubreader.reader.usecase.GetAllQuotesUseCase
 import com.epubreader.reader.usecase.GetQuoteByIdUseCase
+import com.epubreader.reader.usecase.ToggleQuoteFavoriteUseCase
+import com.epubreader.reader.usecase.UpdateQuoteWhileReadingUseCase
 import com.epubreader.reader.viewmodel.ReaderViewModel
 import com.epubreader.ui.component.BookCoverCard
 import com.epubreader.ui.theme.EpubReaderTheme
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.lifecycle.hiltViewModel
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 @Composable
@@ -592,6 +598,9 @@ fun QuoteCard(
 class QuotesViewModel @Inject constructor(
     private val getAllQuotesUseCase: GetAllQuotesUseCase,
     private val getQuoteByIdUseCase: GetQuoteByIdUseCase,
+    private val toggleQuoteFavoriteUseCase: ToggleQuoteFavoriteUseCase,
+    private val updateQuoteWhileReadingUseCase: UpdateQuoteWhileReadingUseCase,
+    private val deleteQuoteWhileReadingUseCase: DeleteQuoteWhileReadingUseCase,
     private val bookRepository: BookRepository
 ) : androidx.lifecycle.ViewModel() {
 
@@ -601,8 +610,14 @@ class QuotesViewModel @Inject constructor(
     private val _groupedQuotes = androidx.lifecycle.MutableStateFlow<Map<String, List<Quote>>>(emptyMap())
     val groupedQuotes = _groupedQuotes.asStateFlow()
 
+    private val _editingQuote = androidx.lifecycle.MutableStateFlow<Quote?>(null)
+    val editingQuote = _editingQuote.asStateFlow()
+
     private val _isLoading = androidx.lifecycle.MutableStateFlow(false)
     val isLoading = _isLoading.asStateFlow()
+
+    private val _isLoadingMore = androidx.lifecycle.MutableStateFlow(false)
+    val isLoadingMore = _isLoadingMore.asStateFlow()
 
     private val _searchQuery = androidx.lifecycle.MutableStateFlow("")
     val searchQuery = _searchQuery.asStateFlow()
@@ -626,16 +641,27 @@ class QuotesViewModel @Inject constructor(
     var onNavigateToBook: ((String) -> Unit)? = null
     var onNavigateToQuote: ((Quote) -> Unit)? = null
 
+    // Pagination state
+    private var quoteCurrentPage = 0
+    private val quotePageSize = 100
+    private var quoteHasMore = true
+    val hasMoreQuotes: Boolean get() = quoteHasMore
+
     init {
         loadQuotes()
     }
 
     fun loadQuotes() {
+        quoteCurrentPage = 0
+        quoteHasMore = true
+        _quotes.value = emptyList()
         _isLoading.value = true
         viewModelScope.launch {
             val result = getAllQuotesUseCase()
             result.fold(
                 onSuccess = { quotes ->
+                    quoteHasMore = quotes.size >= quotePageSize
+                    quoteCurrentPage = 1
                     _quotes.value = quotes
                     updateGroupedQuotes(quotes)
                     extractAllTags(quotes)
@@ -643,6 +669,30 @@ class QuotesViewModel @Inject constructor(
                 onFailure = { _error.value = it.message }
             )
             _isLoading.value = false
+        }
+    }
+
+    fun loadMoreQuotes() {
+        if (_isLoadingMore.value || !quoteHasMore) return
+
+        _isLoadingMore.value = true
+        viewModelScope.launch {
+            val result = getAllQuotesUseCase.getPage(quotePageSize, quoteCurrentPage * quotePageSize)
+            result.fold(
+                onSuccess = { moreQuotes ->
+                    if (moreQuotes.isEmpty()) {
+                        quoteHasMore = false
+                    } else {
+                        _quotes.value = _quotes.value + moreQuotes
+                        quoteCurrentPage++
+                        quoteHasMore = moreQuotes.size >= quotePageSize
+                        updateGroupedQuotes(_quotes.value)
+                        extractAllTags(_quotes.value)
+                    }
+                },
+                onFailure = { _error.value = it.message }
+            )
+            _isLoadingMore.value = false
         }
     }
 
@@ -698,26 +748,43 @@ class QuotesViewModel @Inject constructor(
 
     fun toggleFavorite(quote: Quote) {
         viewModelScope.launch {
-            // TODO: Add update quote use case
-            loadQuotes()
+            val result = toggleQuoteFavoriteUseCase(quote)
+            result.fold(
+                onSuccess = { loadQuotes() },
+                onFailure = { _error.value = it.message }
+            )
         }
     }
 
     fun shareQuote(context: android.content.Context, quote: Quote, book: com.epubreader.core.domain.Book) {
-        com.epubreader.core.util.QuoteImageGenerator.shareQuoteImage(
-            context = context,
-            quote = quote,
-            bookTitle = book.title,
-            bookAuthor = book.author
-        )
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                com.epubreader.core.util.QuoteImageGenerator.shareQuoteImage(
+                    context = context,
+                    quote = quote,
+                    bookTitle = book.title,
+                    bookAuthor = book.author
+                )
+            }
+        }
     }
 
     fun editQuote(quote: Quote) {
-        // TODO: Implement edit
+        _editingQuote.value = quote
     }
 
     fun deleteQuote(quote: Quote) {
-        // TODO: Implement delete
+        viewModelScope.launch {
+            val result = deleteQuoteWhileReadingUseCase(quote.id)
+            result.fold(
+                onSuccess = { loadQuotes() },
+                onFailure = { _error.value = it.message }
+            )
+        }
+    }
+
+    fun clearEdit() {
+        _editingQuote.value = null
     }
 
     fun navigateToBook(bookId: String) {

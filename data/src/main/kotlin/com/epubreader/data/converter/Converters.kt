@@ -20,55 +20,71 @@ class Converters {
     private val json = Json { ignoreUnknownKeys = true }
 
     @TypeConverter
-    fun fromReadingTheme(value: ReadingTheme?): String? = value?.name
+    fun fromReadingTheme(value: ReadingTheme?): String? = value?.let { json.encodeToString(ReadingTheme.serializer(), it) }
 
     @TypeConverter
-    fun toReadingTheme(value: String?): ReadingTheme? = value?.let { ReadingTheme.valueOf(it) }
+    fun toReadingTheme(value: String?): ReadingTheme? = value?.let { safeDecode(ReadingTheme.serializer(), it) }
 
     @TypeConverter
-    fun fromTextAlignment(value: TextAlignment?): String? = value?.name
+    fun fromTextAlignment(value: TextAlignment?): String? = value?.let { json.encodeToString(TextAlignment.serializer(), it) }
 
     @TypeConverter
-    fun toTextAlignment(value: String?): TextAlignment? = value?.let { TextAlignment.valueOf(it) }
+    fun toTextAlignment(value: String?): TextAlignment? = value?.let { safeDecode(TextAlignment.serializer(), it) }
 
     @TypeConverter
-    fun fromPageTurnAnimation(value: PageTurnAnimation?): String? = value?.name
+    fun fromPageTurnAnimation(value: PageTurnAnimation?): String? = value?.let { json.encodeToString(PageTurnAnimation.serializer(), it) }
 
     @TypeConverter
-    fun toPageTurnAnimation(value: String?): PageTurnAnimation? = value?.let { PageTurnAnimation.valueOf(it) }
+    fun toPageTurnAnimation(value: String?): PageTurnAnimation? = value?.let { safeDecode(PageTurnAnimation.serializer(), it) }
 
     @TypeConverter
-    fun fromAnnotationColor(value: AnnotationColor?): String? = value?.name
+    fun fromAnnotationColor(value: AnnotationColor?): String? = value?.let { json.encodeToString(AnnotationColor.serializer(), it) }
 
     @TypeConverter
-    fun toAnnotationColor(value: String?): AnnotationColor? = value?.let { AnnotationColor.valueOf(it) }
+    fun toAnnotationColor(value: String?): AnnotationColor? = value?.let { safeDecode(AnnotationColor.serializer(), it) }
 
     @TypeConverter
-    fun fromSortBy(value: SortBy?): String? = value?.name
+    fun fromSortBy(value: SortBy?): String? = value?.let { json.encodeToString(SortBy.serializer(), it) }
 
     @TypeConverter
-    fun toSortBy(value: String?): SortBy? = value?.let { SortBy.valueOf(it) }
+    fun toSortBy(value: String?): SortBy? = value?.let { safeDecode(SortBy.serializer(), it) }
 
     @TypeConverter
-    fun fromSortOrder(value: SortOrder?): String? = value?.let { SortOrder.valueOf(it) }
+    fun fromSortOrder(value: SortOrder?): String? = value?.let { json.encodeToString(SortOrder.serializer(), it) }
 
     @TypeConverter
-    fun fromReadingStatus(value: ReadingStatus?): String? = value?.name
+    fun toSortOrder(value: String?): SortOrder? = value?.let { safeDecode(SortOrder.serializer(), it) }
 
     @TypeConverter
-    fun toReadingStatus(value: String?): ReadingStatus? = value?.let { ReadingStatus.valueOf(it) }
+    fun fromReadingStatus(value: ReadingStatus?): String? = value?.let { json.encodeToString(ReadingStatus.serializer(), it) }
 
     @TypeConverter
-    fun fromAppTheme(value: AppTheme?): String? = value?.name
+    fun toReadingStatus(value: String?): ReadingStatus? = value?.let { safeDecode(ReadingStatus.serializer(), it) }
 
     @TypeConverter
-    fun toAppTheme(value: String?): AppTheme? = value?.let { AppTheme.valueOf(it) }
+    fun fromAppTheme(value: AppTheme?): String? = value?.let { json.encodeToString(AppTheme.serializer(), it) }
 
     @TypeConverter
-    fun fromBackupFrequency(value: BackupFrequency?): String? = value?.name
+    fun toAppTheme(value: String?): AppTheme? = value?.let { safeDecode(AppTheme.serializer(), it) }
 
     @TypeConverter
-    fun toBackupFrequency(value: String?): BackupFrequency? = value?.let { BackupFrequency.valueOf(it) }
+    fun fromBackupFrequency(value: BackupFrequency?): String? = value?.let { json.encodeToString(BackupFrequency.serializer(), it) }
+
+    @TypeConverter
+    fun toBackupFrequency(value: String?): BackupFrequency? = value?.let { safeDecode(BackupFrequency.serializer(), it) }
+
+    /**
+     * Safely decodes a JSON string to a Kotlin Serialization type.
+     * Returns null if the data is corrupted or unreadable, preventing database corruption.
+     */
+    private fun <T> safeDecode(deserializer: kotlinx.serialization.KSerializer<T>, value: String): T? {
+        return try {
+            json.decodeFromString(deserializer, value)
+        } catch (e: Exception) {
+            // Corrupted or unknown serialized value - return null rather than crashing
+            null
+        }
+    }
 }
 
 class ReadingSettingsConverter {
