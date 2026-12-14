@@ -1,6 +1,7 @@
-package com.epubreader.core.di
+package com.epubreader.data.di
 
 import android.content.Context
+import com.epubreader.core.domain.*
 import com.epubreader.core.platform.BackupManager
 import com.epubreader.core.platform.BackupManagerImpl
 import com.epubreader.core.platform.FileManager
@@ -26,10 +27,10 @@ object PlatformModule {
     fun provideBackupManager(
         @ApplicationContext context: Context,
         fileManager: FileManager,
-        bookRepository: com.epubreader.core.domain.BookRepository,
-        annotationRepository: com.epubreader.core.domain.AnnotationRepository,
-        bookmarkRepository: com.epubreader.core.domain.BookmarkRepository,
-        settingsRepository: com.epubreader.core.domain.SettingsRepository,
+        bookRepository: BookRepository,
+        annotationRepository: AnnotationRepository,
+        bookmarkRepository: BookmarkRepository,
+        settingsRepository: SettingsRepository,
         appDatabase: AppDatabase
     ): BackupManager = BackupManagerImpl(
         context = context,
