@@ -161,6 +161,60 @@ interface BookmarkDao {
 }
 
 @Dao
+interface QuoteDao {
+    @Query("SELECT * FROM quotes WHERE bookId = :bookId ORDER BY createdAt DESC")
+    fun getQuotesForBook(bookId: String): Flow<List<QuoteEntity>>
+
+    @Query("SELECT * FROM quotes WHERE bookId = :bookId AND chapterId = :chapterId ORDER BY startOffset ASC")
+    fun getQuotesForChapter(bookId: String, chapterId: String): Flow<List<QuoteEntity>>
+
+    @Query("SELECT * FROM quotes WHERE id = :id")
+    suspend fun getQuoteById(id: String): QuoteEntity?
+
+    @Query("SELECT * FROM quotes WHERE bookId = :bookId AND isFavorite = 1 ORDER BY createdAt DESC")
+    fun getFavoriteQuotesForBook(bookId: String): Flow<List<QuoteEntity>>
+
+    @Query("SELECT * FROM quotes WHERE :tag IN (SELECT value FROM json_each(tags)) ORDER BY createdAt DESC")
+    fun getQuotesByTag(tag: String): Flow<List<QuoteEntity>>
+
+    @Query("SELECT * FROM quotes WHERE isFavorite = 1 ORDER BY createdAt DESC")
+    fun getAllFavoriteQuotes(): Flow<List<QuoteEntity>>
+
+    @Query("SELECT * FROM quotes ORDER BY createdAt DESC LIMIT :limit OFFSET :offset")
+    fun getAllQuotesPaginated(limit: Int, offset: Int): Flow<List<QuoteEntity>>
+
+    @Query("SELECT * FROM quotes WHERE selectedText LIKE '%' || :query || '%' OR note LIKE '%' || :query || '%' ORDER BY createdAt DESC")
+    fun searchQuotes(query: String): Flow<List<QuoteEntity>>
+
+    @Query("SELECT DISTINCT bookId FROM quotes ORDER BY createdAt DESC")
+    suspend fun getBookIdsWithQuotes(): List<String>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertQuote(quote: QuoteEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertQuotes(quotes: List<QuoteEntity>)
+
+    @Update
+    suspend fun updateQuote(quote: QuoteEntity)
+
+    @Query("DELETE FROM quotes WHERE id = :id")
+    suspend fun deleteQuote(id: String)
+
+    @Query("DELETE FROM quotes WHERE bookId = :bookId")
+    suspend fun deleteQuotesForBook(bookId: String)
+
+    @Query("DELETE FROM quotes WHERE bookId = :bookId AND chapterId = :chapterId")
+    suspend fun deleteQuotesForChapter(bookId: String, chapterId: String)
+
+    @Query("SELECT COUNT(*) FROM quotes WHERE bookId = :bookId")
+    suspend fun getQuoteCountForBook(bookId: String): Int
+
+    @Query("SELECT COUNT(*) FROM quotes")
+    suspend fun getTotalQuoteCount(): Int
+}
+
+@Dao
 interface SettingsDao {
     @Query("SELECT value FROM settings WHERE key = :key")
     suspend fun getSetting(key: String): String?

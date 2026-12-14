@@ -5,6 +5,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.epubreader.ui.screen.LibraryScreen
+import com.epubreader.ui.screen.QuotesScreen
 import com.epubreader.ui.screen.ReaderScreen
 import com.epubreader.ui.screen.SettingsScreen
 import com.epubreader.ui.screen.BookDetailScreen
@@ -35,7 +36,8 @@ fun AppNavHost() {
                 viewModel = entryPoint.libraryViewModel,
                 onBookClick = { book -> navController.navigate("book/$book.id") },
                 onAddBookClick = { navController.navigate("add_book") },
-                onSettingsClick = { navController.navigate("settings") }
+                onSettingsClick = { navController.navigate("settings") },
+                onQuotesClick = { navController.navigate("quotes") }
             )
         }
         composable(
@@ -63,6 +65,13 @@ fun AppNavHost() {
             ReaderScreen(
                 bookId = bookId,
                 onBackClick = { navController.popBackStack() }
+            )
+        }
+        composable("quotes") {
+            QuotesScreen(
+                onBackClick = { navController.popBackStack() },
+                onNavigateToBook = { bookId -> navController.navigate("book/$bookId") },
+                onNavigateToQuote = { quote -> navController.navigate("reader/${quote.bookId}?quoteId=${quote.id}") }
             )
         }
         composable("settings") {

@@ -222,6 +222,82 @@ data class BookmarkEntity(
     }
 }
 
+@Entity(
+    tableName = "quotes",
+    indices = [
+        Index(value = ["bookId"]),
+        Index(value = ["bookId", "createdAt"]),
+        Index(value = ["chapterId"]),
+        Index(value = ["isFavorite"]),
+    ],
+    foreignKeys = [
+        ForeignKey(
+            entity = BookEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["bookId"],
+            onDelete = ForeignKey.CASCADE,
+            onUpdate = ForeignKey.CASCADE
+        )
+    ]
+)
+@TypeConverters(LocalDateTimeConverter::class, ListConverter::class)
+data class QuoteEntity(
+    @PrimaryKey
+    val id: String,
+    val bookId: String,
+    val chapterId: String,
+    val chapterIndex: Int,
+    val chapterTitle: String,
+    val startOffset: Int,
+    val endOffset: Int,
+    val selectedText: String,
+    val note: String?,
+    val tags: List<String>,
+    val color: String,
+    val themeName: String,
+    val createdAt: LocalDateTime,
+    val updatedAt: LocalDateTime,
+    val isFavorite: Boolean
+) {
+    fun toDomain(): Quote = Quote(
+        id = id,
+        bookId = bookId,
+        chapterId = chapterId,
+        chapterIndex = chapterIndex,
+        chapterTitle = chapterTitle,
+        startOffset = startOffset,
+        endOffset = endOffset,
+        selectedText = selectedText,
+        note = note,
+        tags = tags,
+        color = QuoteColor.valueOf(color),
+        themeName = themeName,
+        createdAt = createdAt,
+        updatedAt = updatedAt,
+        isFavorite = isFavorite
+    )
+
+    companion object {
+        fun fromDomain(quote: Quote): QuoteEntity = QuoteEntity(
+            id = quote.id,
+            bookId = quote.bookId,
+            chapterId = quote.chapterId,
+            chapterIndex = quote.chapterIndex,
+            chapterTitle = quote.chapterTitle,
+            startOffset = quote.startOffset,
+            endOffset = quote.endOffset,
+            selectedText = quote.selectedText,
+            note = quote.note,
+            tags = quote.tags,
+            color = quote.color.name,
+            themeName = quote.themeName,
+            createdAt = quote.createdAt,
+            updatedAt = quote.updatedAt,
+            isFavorite = quote.isFavorite
+        )
+    }
+}
+
 @Entity(tableName = "settings")
 data class SettingsEntity(
     @PrimaryKey

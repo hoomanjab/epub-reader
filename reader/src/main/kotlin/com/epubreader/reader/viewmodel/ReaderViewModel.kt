@@ -26,6 +26,10 @@ class ReaderViewModel @Inject constructor(
     private val getBookmarksForReadingUseCase: GetBookmarksForReadingUseCase,
     private val addBookmarkWhileReadingUseCase: AddBookmarkWhileReadingUseCase,
     private val deleteBookmarkWhileReadingUseCase: DeleteBookmarkWhileReadingUseCase,
+    private val getQuotesForReadingUseCase: GetQuotesForReadingUseCase,
+    private val addQuoteWhileReadingUseCase: AddQuoteWhileReadingUseCase,
+    private val updateQuoteWhileReadingUseCase: UpdateQuoteWhileReadingUseCase,
+    private val deleteQuoteWhileReadingUseCase: DeleteQuoteWhileReadingUseCase,
     private val searchInBookUseCase: SearchInBookUseCase,
     private val getTableOfContentsUseCase: GetTableOfContentsUseCase,
     private val toggleNightModeUseCase: ToggleNightModeUseCase,
@@ -63,6 +67,10 @@ class ReaderViewModel @Inject constructor(
     // Bookmarks
     private val _bookmarks = MutableStateFlow<List<Bookmark>>(emptyList())
     val bookmarks = _bookmarks.asStateFlow()
+
+    // Quotes
+    private val _quotes = MutableStateFlow<List<Quote>>(emptyList())
+    val quotes = _quotes.asStateFlow()
 
     // UI state
     private val _isToolbarVisible = MutableStateFlow(true)
@@ -104,6 +112,9 @@ class ReaderViewModel @Inject constructor(
     // Screen dimensions for rendering
     private var screenWidth = 0
     private var screenHeight = 0
+
+    // Navigation callback for quote navigation
+    var onNavigateToQuote: ((Quote) -> Unit)? = null
 
     init {
         observeReadingSettings()
@@ -163,6 +174,7 @@ class ReaderViewModel @Inject constructor(
                     if (book != null) {
                         loadAnnotations(book.id)
                         loadBookmarks(book.id)
+                        loadQuotes(book.id)
                         loadTableOfContents(book.filePath)
                         renderCurrentChapter()
                     }
@@ -199,6 +211,13 @@ class ReaderViewModel @Inject constructor(
         viewModelScope.launch {
             val result = getBookmarksForReadingUseCase(bookId)
             result.onSuccess { _bookmarks.value = it }
+        }
+    }
+
+    private fun loadQuotes(bookId: String) {
+        viewModelScope.launch {
+            val result = getQuotesForReadingUseCase(bookId)
+            result.onSuccess { _quotes.value = it }
         }
     }
 
@@ -441,6 +460,65 @@ class ReaderViewModel @Inject constructor(
         }
     }
 
+    fun addQuote(
+        chapterId: String,
+        chapterIndex: Int,
+        chapterTitle: String,
+        startOffset: Int,
+        endOffset: Int,
+        selectedText: String,
+        note: String?,
+        tags: List<String>,
+        color: QuoteColor,
+        themeName: String
+    ) {
+        _book.value?.let { book ->
+            val quote = Quote(
+                bookId = book.id,
+                chapterId = chapterId,
+                chapterIndex = chapterIndex,
+                chapterTitle = chapterTitle,
+                startOffset = startOffset,
+                endOffset = endOffset,
+                selectedText = selectedText,
+                note = note,
+                tags = tags,
+                color = color,
+                themeName = themeName
+            )
+            viewModelScope.launch {
+                val result = addQuoteWhileReadingUseCase(quote)
+                result.fold(
+                    onSuccess = { loadQuotes(book.id) },
+                    onFailure = { _error.value = it.message }
+                )
+            }
+        }
+    }
+
+    fun updateQuote(quote: Quote) {
+        viewModelScope.launch {
+            val result = updateQuoteWhileReadingUseCase(quote)
+            result.onFailure { _error.value = it.message }
+        }
+    }
+
+    fun deleteQuote(quoteId: String) {
+        _book.value?.let { book ->
+            viewModelScope.launch {
+                val result = deleteQuoteWhileReadingUseCase(quoteId)
+                result.fold(
+                    onSuccess = { loadQuotes(book.id) },
+                    onFailure = { _error.value = it.message }
+                )
+            }
+        }
+    }
+
+    fun getQuotesForChapter(chapterId: String): List<Quote> {
+        return _quotes.value.filter { it.chapterId == chapterId }
+    }
+
     fun isBookmarked(chapterId: String, chapterIndex: Int): Boolean {
         return _bookmarks.value.any { 
             it.chapterId == chapterId && it.chapterIndex == chapterIndex 
@@ -479,4 +557,28 @@ class ReaderViewModel @Inject constructor(
 
     val progressPercentage: Int
         get() = (_totalProgress.value * 100).toInt()
+
+    /**
+     * Navigate to a specific quote position in the current book.
+     * This should be called when the user taps on a quote from the Quotes screen.
+     */
+    fun navigateToQuote(quote: Quote) {
+        _book.value?.let { book ->
+            // Check if the quote belongs to the currently loaded book
+            if (book.id == quote.bookId) {
+                navigateToChapter(quote.chapterIndex)
+                // Scroll to the position in the chapter
+                // The WebView will handle scrolling to the offset via JavaScript
+                _currentPositionInChapter.value = 0f // Will be updated by WebView
+                
+                // Trigger the navigation callback to inform the WebView
+                onNavigateToQuote?.invoke(quote)
+            } else {
+                // Quote belongs to a different book - the navigation should be handled
+                // by the caller (e.g., QuotesScreen) which should navigate to the reader
+                // with the correct book ID first
+                _error.value = "Quote belongs to a different book"
+            }
+        }
+    }
 }

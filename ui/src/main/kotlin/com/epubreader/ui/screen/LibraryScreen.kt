@@ -65,7 +65,8 @@ fun LibraryScreen(
     viewModel: LibraryViewModel,
     onBookClick: (Book) -> Unit,
     onAddBookClick: () -> Unit,
-    onSettingsClick: () -> Unit
+    onSettingsClick: () -> Unit,
+    onQuotesClick: () -> Unit
 ) {
     val books by viewModel.books.observeAsState(emptyList())
     val filter by viewModel.filter.observeAsState(LibraryFilter())
@@ -147,6 +148,13 @@ fun LibraryScreen(
             TopAppBar(
                 title = { Text(text = "Library", fontSize = 20.sp) },
                 actions = {
+                    IconButton(onClick = onQuotesClick) {
+                        Icon(
+                            imageVector = androidx.compose.material.icons.Icons.Default.FormatQuote,
+                            contentDescription = "Quotes",
+                            tint = ColorScheme.onSurface
+                        )
+                    }
                     IconButton(onClick = { showFilterSheet = true }) {
                         Icon(
                             imageVector = androidx.compose.material.icons.Icons.Default.FilterList,

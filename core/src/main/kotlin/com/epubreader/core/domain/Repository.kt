@@ -60,6 +60,31 @@ interface BookmarkRepository {
     suspend fun getBookmarkCountForBook(bookId: String): Result<Int>
 }
 
+interface QuoteRepository {
+    suspend fun getQuotesForBook(bookId: String): Result<List<Quote>>
+    suspend fun getQuotesForChapter(bookId: String, chapterId: String): Result<List<Quote>>
+    suspend fun getQuoteById(id: String): Result<Quote?>
+    suspend fun getFavoriteQuotesForBook(bookId: String): Result<List<Quote>>
+    suspend fun getQuotesByTag(tag: String): Result<List<Quote>>
+    suspend fun getAllFavoriteQuotes(): Result<List<Quote>>
+    suspend fun getAllQuotesPaginated(limit: Int, offset: Int): Result<List<Quote>>
+    suspend fun searchQuotes(query: String): Result<List<Quote>>
+    suspend fun getBookIdsWithQuotes(): Result<List<String>>
+    suspend fun insertQuote(quote: Quote): Result<Unit>
+    suspend fun insertQuotes(quotes: List<Quote>): Result<Unit>
+    suspend fun updateQuote(quote: Quote): Result<Unit>
+    suspend fun deleteQuote(id: String): Result<Unit>
+    suspend fun deleteQuotesForBook(bookId: String): Result<Unit>
+    suspend fun deleteQuotesForChapter(bookId: String, chapterId: String): Result<Unit>
+    suspend fun getQuoteCountForBook(bookId: String): Result<Int>
+    suspend fun getTotalQuoteCount(): Result<Int>
+    fun observeQuotesForBook(bookId: String): Flow<List<Quote>>
+    fun observeQuotesForChapter(bookId: String, chapterId: String): Flow<List<Quote>>
+    fun observeFavoriteQuotesForBook(bookId: String): Flow<List<Quote>>
+    fun observeAllQuotes(): Flow<List<Quote>>
+    fun observeQuotesByTag(tag: String): Flow<List<Quote>>
+}
+
 interface SettingsRepository {
     suspend fun getReadingSettings(): Result<GlobalReadingSettings>
     suspend fun updateReadingSettings(settings: GlobalReadingSettings): Result<Unit>
@@ -119,7 +144,10 @@ data class AppSettings(
 enum class AppTheme(@Serializable(with = EnumNameSerializer::class) val name: String) {
     Light("Light"),
     Dark("Dark"),
-    System("System")
+    Sepia("Sepia"),
+    System("System"),
+    Custom("Custom"),
+    Dynamic("Dynamic")
 }
 
 enum class BackupFrequency(@Serializable(with = EnumNameSerializer::class) val name: String) {

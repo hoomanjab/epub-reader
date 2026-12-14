@@ -252,7 +252,7 @@ private val SepiaColorScheme = lightColorScheme(
 )
 
 enum class AppTheme {
-    Light, Dark, Sepia, System, Dynamic
+    Light, Dark, Sepia, System, Custom, Dynamic
 }
 
 /**
@@ -284,6 +284,7 @@ fun EpubReaderTheme(
         AppTheme.Dark -> DarkColorScheme
         AppTheme.Sepia -> SepiaColorScheme
         AppTheme.System -> if (darkTheme) DarkColorScheme else LightColorScheme
+        AppTheme.Custom -> if (darkTheme) DarkColorScheme else LightColorScheme // Custom colors applied in WebView
         AppTheme.Dynamic -> dynamicScheme ?: if (darkTheme) DarkColorScheme else LightColorScheme
     }
 

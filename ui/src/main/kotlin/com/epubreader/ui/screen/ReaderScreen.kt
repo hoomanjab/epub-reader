@@ -85,6 +85,9 @@ import androidx.lifecycle.lifecycleScope
 import com.epubreader.core.domain.Annotation
 import com.epubreader.core.domain.AnnotationColor
 import com.epubreader.core.domain.EpubChapter
+import com.epubreader.core.domain.Quote
+import com.epubreader.core.domain.QuoteColor
+import com.epubreader.core.domain.QuoteTheme
 import com.epubreader.core.domain.ReadingSettings
 import com.epubreader.core.domain.ReadingTheme
 import com.epubreader.core.domain.RenderedChapter
@@ -93,6 +96,7 @@ import com.epubreader.core.util.Result
 import com.epubreader.reader.usecase.SearchResult
 import com.epubreader.reader.viewmodel.ReaderViewModel
 import com.epubreader.ui.component.ChapterListBottomSheet
+import com.epubreader.ui.component.QuoteCreationBottomSheet
 import com.epubreader.ui.component.ReadingSettingsBottomSheet
 import com.epubreader.ui.component.ReaderScrim
 import com.epubreader.ui.component.ReaderToolbar
@@ -109,6 +113,16 @@ import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.delay
 import javax.inject.Inject
 
+// Data class for pending quote creation
+data class QuoteCreationData(
+    val selectedText: String,
+    val chapterId: String,
+    val chapterTitle: String,
+    val chapterIndex: Int,
+    val startOffset: Int,
+    val endOffset: Int
+)
+
 @Composable
 fun ReaderScreen(
     bookId: String,
@@ -116,6 +130,14 @@ fun ReaderScreen(
     modifier: Modifier = Modifier,
     viewModel: ReaderViewModel = hiltViewModel()
 ) {
+    // Get quoteId from navigation arguments
+    val navController = androidx.navigation.compose.rememberNavController()
+    val quoteId = navController.currentBackStackEntryAsState()?.value?.getString()?.let { route ->
+        // Parse quoteId from query parameters in the route
+        val uri = android.net.Uri.parse("epub://$route")
+        uri.getQueryParameter("quoteId")
+    }
+    
     val context = LocalContext.current
     val density = LocalDensity.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -131,6 +153,7 @@ fun ReaderScreen(
     val renderedChapter by viewModel.renderedChapter.observeAsState(Result.Failure(IllegalStateException("Not loaded")))
     val annotations by viewModel.annotations.observeAsState(emptyList())
     val bookmarks by viewModel.bookmarks.observeAsState(emptyList())
+    val quotes by viewModel.quotes.observeAsState(emptyList())
     val isToolbarVisible by viewModel.isToolbarVisible.observeAsState(true)
     val isNightMode by viewModel.isNightMode.observeAsState(false)
     val showChapterList by viewModel.showChapterList.observeAsState(false)
@@ -174,6 +197,16 @@ fun ReaderScreen(
         )
     }
 
+    // Quote creation bottom sheet state
+    var quoteCreationSheetState by remember { 
+        mutableStateOf(
+            androidx.compose.material3.rememberModalBottomSheetState(
+                initialValue = ModalBottomSheetValue.Hidden
+            )
+        )
+    }
+    var pendingQuoteData by remember { mutableStateOf<QuoteCreationData?>(null) }
+
     // Toolbar visibility animation
     val toolbarAlpha = viewModel.isToolbarVisible
         .asStateFlow()
@@ -182,6 +215,19 @@ fun ReaderScreen(
     // Load book on start
     LaunchedEffect(Unit) {
         viewModel.loadBook(bookId)
+    }
+
+    // Navigate to quote if quoteId is provided
+    LaunchedEffect(book, quoteId) {
+        if (quoteId != null && book != null) {
+            val quote = book.quotes?.find { it.id == quoteId } ?: quotes.find { it.id == quoteId }
+            quote?.let {
+                // Navigate to the quote's chapter and position
+                viewModel.navigateToChapter(it.chapterIndex)
+                // The WebView will scroll to the position via JavaScript
+                viewModel.onNavigateToQuote?.invoke(it)
+            }
+        }
     }
 
     // Observe chapter list visibility
@@ -232,6 +278,13 @@ fun ReaderScreen(
         }
     }
 
+    // Handle quote creation dismissal
+    LaunchedEffect(quoteCreationSheetState.currentValue) {
+        if (quoteCreationSheetState.currentValue == ModalBottomSheetValue.Hidden) {
+            pendingQuoteData = null
+        }
+    }
+
     // Render chapter content in WebView
     LaunchedEffect(renderedChapter, currentChapterIndex, readingSettings, isNightMode) {
         if (renderedChapter is Result.Success && webView != null) {
@@ -273,7 +326,21 @@ fun ReaderScreen(
     }
 
     // JavaScript interface for WebView
-    val jsInterface = remember { ReaderJavaScriptInterface(viewModel, coroutineScope) }
+    val jsInterface = remember { 
+        ReaderJavaScriptInterface(viewModel, coroutineScope) { text, chapterId, chapterTitle, startOffset, endOffset, _ ->
+            // Find the chapter index from the book
+            val chapterIndex = book?.chapters?.indexOfFirst { it.id == chapterId } ?? 0
+            pendingQuoteData = QuoteCreationData(
+                selectedText = text,
+                chapterId = chapterId,
+                chapterTitle = if (chapterTitle.isBlank()) "Chapter ${chapterIndex + 1}" else chapterTitle,
+                chapterIndex = chapterIndex,
+                startOffset = startOffset,
+                endOffset = endOffset
+            )
+            quoteCreationSheetState.show()
+        }
+    }
 
     Box(
         modifier = modifier.fillMaxSize(),
@@ -444,6 +511,52 @@ fun ReaderScreen(
             onDismiss = { viewModel.clearSearch() }
         )
 
+        // Quote Creation Bottom Sheet
+        AnimatedVisibility(
+            visible = quoteCreationSheetState.currentValue != ModalBottomSheetValue.Hidden,
+            enter = androidx.compose.animation.fadeIn(animationSpec = androidx.compose.animation.core.tween(ReaderMotion.DurationS))
+                + androidx.compose.animation.slideInVertically(
+                    initialOffsetY = { size -> size.height },
+                    animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.2f, stiffness = 500f)
+                ),
+            exit = androidx.compose.animation.fadeOut(animationSpec = androidx.compose.animation.core.tween(ReaderMotion.DurationS))
+                + androidx.compose.animation.slideOutVertically(
+                    targetOffsetY = { size -> size.height },
+                    animationSpec = androidx.compose.animation.core.tween(ReaderMotion.DurationS)
+                )
+        ) {
+            pendingQuoteData?.let { quoteData ->
+                QuoteCreationBottomSheet(
+                    selectedText = quoteData.selectedText,
+                    chapterTitle = quoteData.chapterTitle,
+                    bookTitle = book?.title ?: "Unknown Book",
+                    bookAuthor = book?.author ?: "Unknown Author",
+                    bookCoverPath = book?.coverImagePath,
+                    chapterIndex = quoteData.chapterIndex + 1,
+                    startOffset = quoteData.startOffset,
+                    endOffset = quoteData.endOffset,
+                    onSave = { note, tags, color, themeName ->
+                        viewModel.addQuote(
+                            chapterId = quoteData.chapterId,
+                            chapterIndex = quoteData.chapterIndex,
+                            chapterTitle = quoteData.chapterTitle,
+                            startOffset = quoteData.startOffset,
+                            endOffset = quoteData.endOffset,
+                            selectedText = quoteData.selectedText,
+                            note = note,
+                            tags = tags,
+                            color = color,
+                            themeName = themeName
+                        )
+                    },
+                    onDismiss = {
+                        quoteCreationSheetState.hide()
+                        pendingQuoteData = null
+                    }
+                )
+            }
+        }
+
         // Error banner
         error?.let { errorMsg ->
             ErrorBanner(
@@ -522,13 +635,15 @@ fun ReaderScreen(
 // JavaScript Interface for WebView
 class ReaderJavaScriptInterface(
     private val viewModel: ReaderViewModel,
-    private val coroutineScope: CoroutineScope
+    private val coroutineScope: CoroutineScope,
+    private val onTextSelectedForQuote: (String, String, String, Int, Int, Int) -> Unit
 ) {
     @JavascriptInterface
     fun onTextSelected(text: String, startOffset: Int, endOffset: Int, chapterId: String) {
         coroutineScope.launch {
-            // Show annotation menu - handled by Android side
-            Log.d("ReaderJS", "Text selected: $text")
+            // Get chapter title from the document
+            val chapterTitle = getChapterTitleFromDocument()
+            onTextSelectedForQuote(text, chapterId, chapterTitle, startOffset, endOffset, 0) // chapterIndex will be set by Android side
         }
     }
 
@@ -551,6 +666,13 @@ class ReaderJavaScriptInterface(
         coroutineScope.launch {
             // Handle internal EPUB links
         }
+    }
+
+    @JavascriptInterface
+    fun getChapterTitleFromDocument(): String {
+        // This is called from JS, need to return chapter title
+        // We'll use a different approach - pass chapter title from Android side
+        return ""
     }
 }
 

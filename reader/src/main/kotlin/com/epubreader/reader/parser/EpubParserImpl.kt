@@ -5,6 +5,7 @@ import com.epubreader.core.util.Result
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.InputStream
+import java.util.LinkedHashMap
 import java.util.zip.ZipFile
 import java.util.zip.ZipEntry
 import javax.inject.Inject
@@ -21,6 +22,13 @@ import kotlinx.coroutines.Dispatchers
 
 @Singleton
 class EpubParserImpl @Inject constructor() : EpubParser {
+
+    // LRU cache for parsed EPUBs (max 10 entries)
+    private val parseCache = object : LinkedHashMap<String, ParsedEpub>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ParsedEpub>): Boolean {
+            return size > 10
+        }
+    }
 
     private val dbFactory = DocumentBuilderFactory.newInstance().apply {
         isNamespaceAware = true
@@ -45,6 +53,12 @@ class EpubParserImpl @Inject constructor() : EpubParser {
     override suspend fun parseEpub(filePath: String): Result<ParsedEpub> {
         return withContext(Dispatchers.IO) {
             try {
+                // Check cache first
+                val cached = parseCache[filePath]
+                if (cached != null) {
+                    return@withContext Result.Success(cached)
+                }
+
                 val file = File(filePath)
                 if (!file.exists()) {
                     return@withContext Result.Failure(IllegalArgumentException("File not found: $filePath"))
@@ -75,14 +89,17 @@ class EpubParserImpl @Inject constructor() : EpubParser {
                     // Build chapters from spine
                     val chapters = buildChapters(zipFile, manifest, spineItems, opfPath)
 
-                    Result.Success(ParsedEpub(
+                    val parsedEpub = ParsedEpub(
                         metadata = metadata,
                         chapters = chapters,
                         tableOfContents = toc,
                         coverImage = coverImage,
                         spine = spine,
                         manifest = manifest
-                    ))
+                    )
+                    // Cache the parsed EPUB
+                    parseCache[filePath] = parsedEpub
+                    Result.Success(parsedEpub)
                 } finally {
                     zipFile.close()
                 }
@@ -564,6 +581,14 @@ class EpubParserImpl @Inject constructor() : EpubParser {
 
         // Check for encrypted resources in manifest (would be detected during OPF parsing)
     }
+
+    /** Clear the parse cache */
+    fun clearCache() {
+        parseCache.clear()
+    }
+
+    /** Get cache size for debugging */
+    fun cacheSize(): Int = parseCache.size
 
     companion object {
         const val DOT_MATCHES_ALL = "(?s)"

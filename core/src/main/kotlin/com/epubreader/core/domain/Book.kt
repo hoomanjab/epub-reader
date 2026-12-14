@@ -222,6 +222,88 @@ data class Bookmark(
 }
 
 @Serializable
+data class Quote(
+    val id: String = java.util.UUID.randomUUID().toString(),
+    val bookId: String,
+    val chapterId: String,
+    val chapterIndex: Int,
+    val chapterTitle: String,
+    val startOffset: Int,
+    val endOffset: Int,
+    val selectedText: String,
+    val note: String? = null,
+    val tags: List<String> = emptyList(),
+    val color: QuoteColor = QuoteColor.Yellow,
+    val themeName: String = "Classic",
+    val createdAt: LocalDateTime = LocalDateTime.now(),
+    val updatedAt: LocalDateTime = LocalDateTime.now(),
+    val isFavorite: Boolean = false
+) {
+    init {
+        require(startOffset >= 0) { "startOffset must be >= 0" }
+        require(endOffset >= startOffset) { "endOffset must be >= startOffset" }
+        require(selectedText.isNotEmpty()) { "selectedText cannot be empty" }
+        require(chapterIndex >= 0) { "chapterIndex must be >= 0" }
+        require(chapterTitle.isNotEmpty()) { "chapterTitle cannot be empty" }
+    }
+
+    val length: Int get() = endOffset - startOffset
+    val hasNote: Boolean get() = note != null && note!!.isNotEmpty()
+    val hasTags: Boolean get() = tags.isNotEmpty()
+
+    fun copyWithNote(newNote: String?): Quote = copy(note = newNote, updatedAt = LocalDateTime.now())
+    fun copyWithColor(newColor: QuoteColor): Quote = copy(color = newColor, updatedAt = LocalDateTime.now())
+    fun copyWithTheme(newThemeName: String): Quote = copy(themeName = newThemeName, updatedAt = LocalDateTime.now())
+    fun copyWithTags(newTags: List<String>): Quote = copy(tags = newTags.distinct(), updatedAt = LocalDateTime.now())
+    fun copyWithFavorite(isFavorite: Boolean): Quote = copy(isFavorite = isFavorite, updatedAt = LocalDateTime.now())
+}
+
+enum class QuoteColor(@Serializable(with = EnumNameSerializer::class) val name: String, val color: Int) {
+    Yellow("Yellow", 0xFFFFFF00.toInt()),
+    Green("Green", 0xFF00FF00.toInt()),
+    Blue("Blue", 0xFF0000FF.toInt()),
+    Pink("Pink", 0xFFFF00FF.toInt()),
+    Orange("Orange", 0xFFFFA500.toInt()),
+    Red("Red", 0xFFFF0000.toInt()),
+    Purple("Purple", 0xFF800080.toInt()),
+    Teal("Teal", 0xFF008080.toInt())
+}
+
+@Serializable
+data class QuoteTheme(
+    val name: String,
+    val backgroundColor: Int,
+    val textColor: Int,
+    val accentColor: Int,
+    val borderColor: Int
+) {
+    companion object {
+        val defaultThemes = listOf(
+            QuoteTheme("Classic", 0xFF1C1E21, 0xFFF3F2EE, 0xFFC9A66B, 0xFF3B3E44),
+            QuoteTheme("Warm Paper", 0xFFF6EFE2, 0xFF2B2118, 0xFF8B2635, 0xFFDCCDB7),
+            QuoteTheme("Dark Elegance", 0xFF0F1115, 0xFFF5F5F3, 0xFFC9A66B, 0xFF30343C),
+            QuoteTheme("Sepia Tone", 0xFFE8DCC8, 0xFF3D2B1F, 0xFF8B4513, 0xFFC4B59D),
+            QuoteTheme("Ocean Blue", 0xFF0B2545, 0xFFF3F6FA, 0xFFD9A86C, 0xFF335074),
+            QuoteTheme("Forest Green", 0xFF11382B, 0xFFF3F8F5, 0xFFD7B274, 0xFF386455),
+            QuoteTheme("Deep Purple", 0xFF2E1A47, 0xFFF6F3FA, 0xFFE0B973, 0xFF573E75),
+            QuoteTheme("Crimson Velvet", 0xFF4A1525, 0xFFFAF3EC, 0xFFE2B478, 0xFF7A3A4E),
+            QuoteTheme("Midnight Navy", 0xFF1E2952, 0xFFF5F7FA, 0xFFDEB887, 0xFF465484),
+            QuoteTheme("Emerald", 0xFF0F3D3E, 0xFFF4F1EA, 0xFFD4A373, 0xFF3A6869),
+            QuoteTheme("Charcoal", 0xFF2B2D31, 0xFFF4F4F2, 0xFFD1AF72, 0xFF4D5056),
+            QuoteTheme("Cream", 0xFFFAF8F5, 0xFF1F2421, 0xFF0F4C4C, 0xFFDFDCD7),
+            QuoteTheme("Rose Gold", 0xFFF2E2E2, 0xFF2D181B, 0xFF7D2335, 0xFFD6BEBE),
+            QuoteTheme("Golden Hour", 0xFF594214, 0xFFFBF7EC, 0xFFF0CF85, 0xFF856A36),
+            QuoteTheme("Slate", 0xFF362419, 0xFFF7F1EA, 0xFFD8A473, 0xFF5E4739),
+            QuoteTheme("Pearl", 0xFFF3E9D2, 0xFF2A2118, 0xFF7A2332, 0xFFD5C6AA),
+        )
+
+        fun getByName(name: String): QuoteTheme {
+            return defaultThemes.firstOrNull { it.name == name } ?: defaultThemes[0]
+        }
+    }
+}
+
+@Serializable
 data class LibraryFilter(
     val query: String = "",
     val sortBy: SortBy = SortBy.RecentlyRead,

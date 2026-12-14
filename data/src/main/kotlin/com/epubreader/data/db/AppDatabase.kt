@@ -13,9 +13,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         BookEntity::class,
         AnnotationEntity::class,
         BookmarkEntity::class,
+        QuoteEntity::class,
         SettingsEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = true
 )
 @TypeConverters(
@@ -28,6 +29,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun bookDao(): BookDao
     abstract fun annotationDao(): AnnotationDao
     abstract fun bookmarkDao(): BookmarkDao
+    abstract fun quoteDao(): QuoteDao
     abstract fun settingsDao(): SettingsDao
 
     companion object {
@@ -108,6 +110,37 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        // Migration from version 2 to 3: add quotes table
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL("""
+                    CREATE TABLE IF NOT EXISTS quotes (
+                        id TEXT PRIMARY KEY NOT NULL,
+                        bookId TEXT NOT NULL,
+                        chapterId TEXT NOT NULL,
+                        chapterIndex INTEGER NOT NULL,
+                        chapterTitle TEXT NOT NULL,
+                        startOffset INTEGER NOT NULL,
+                        endOffset INTEGER NOT NULL,
+                        selectedText TEXT NOT NULL,
+                        note TEXT,
+                        tags TEXT NOT NULL,
+                        color TEXT NOT NULL,
+                        themeName TEXT NOT NULL,
+                        createdAt TEXT NOT NULL,
+                        updatedAt TEXT NOT NULL,
+                        isFavorite INTEGER NOT NULL,
+                        FOREIGN KEY (bookId) REFERENCES books(id) ON DELETE CASCADE ON UPDATE CASCADE
+                    )
+                """.trimIndent())
+
+                database.execSQL("CREATE INDEX IF NOT EXISTS index_quotes_bookId ON quotes(bookId)")
+                database.execSQL("CREATE INDEX IF NOT EXISTS index_quotes_bookId_createdAt ON quotes(bookId, createdAt)")
+                database.execSQL("CREATE INDEX IF NOT EXISTS index_quotes_chapterId ON quotes(chapterId)")
+                database.execSQL("CREATE INDEX IF NOT EXISTS index_quotes_isFavorite ON quotes(isFavorite)")
+            }
+        }
+
         fun getDatabase(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -115,7 +148,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "epub_reader_db"
                 )
-                    .addMigrations(MIGRATION_1_2)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                     .fallbackToDestructiveMigration() // Fallback for edge cases
                     .build()
                 INSTANCE = instance

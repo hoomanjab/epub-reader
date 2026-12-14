@@ -97,4 +97,75 @@ object ReaderModule {
     @Singleton
     fun provideUpdateReadingSettingsUseCase(settingsRepository: SettingsRepository): UpdateReadingSettingsUseCase =
         UpdateReadingSettingsUseCase(settingsRepository)
+
+    // Quote use cases
+    @Provides
+    @Singleton
+    fun provideGetQuotesForReadingUseCase(quoteRepository: QuoteRepository): GetQuotesForReadingUseCase =
+        GetQuotesForReadingUseCase(quoteRepository)
+
+    @Provides
+    @Singleton
+    fun provideGetAllQuotesUseCase(quoteRepository: QuoteRepository): GetAllQuotesUseCase =
+        GetAllQuotesUseCase(quoteRepository)
+
+    @Provides
+    @Singleton
+    fun provideAddQuoteWhileReadingUseCase(quoteRepository: QuoteRepository): AddQuoteWhileReadingUseCase =
+        AddQuoteWhileReadingUseCase(quoteRepository)
+
+    @Provides
+    @Singleton
+    fun provideUpdateQuoteWhileReadingUseCase(quoteRepository: QuoteRepository): UpdateQuoteWhileReadingUseCase =
+        UpdateQuoteWhileReadingUseCase(quoteRepository)
+
+    @Provides
+    @Singleton
+    fun provideDeleteQuoteWhileReadingUseCase(quoteRepository: QuoteRepository): DeleteQuoteWhileReadingUseCase =
+        DeleteQuoteWhileReadingUseCase(quoteRepository)
+
+    @Provides
+    @Singleton
+    fun provideToggleQuoteFavoriteUseCase(quoteRepository: QuoteRepository): ToggleQuoteFavoriteUseCase =
+        ToggleQuoteFavoriteUseCase(quoteRepository)
+
+    @Provides
+    @Singleton
+    fun provideAddQuoteTagUseCase(quoteRepository: QuoteRepository): AddQuoteTagUseCase =
+        AddQuoteTagUseCase(quoteRepository)
+
+    @Provides
+    @Singleton
+    fun provideRemoveQuoteTagUseCase(quoteRepository: QuoteRepository): RemoveQuoteTagUseCase =
+        RemoveQuoteTagUseCase(quoteRepository)
+
+    @Provides
+    @Singleton
+    fun provideUpdateQuoteNoteUseCase(quoteRepository: QuoteRepository): UpdateQuoteNoteUseCase =
+        UpdateQuoteNoteUseCase(quoteRepository)
+
+    @Provides
+    @Singleton
+    fun provideUpdateQuoteColorUseCase(quoteRepository: QuoteRepository): UpdateQuoteColorUseCase =
+        UpdateQuoteColorUseCase(quoteRepository)
+
+    @Provides
+    @Singleton
+    fun provideUpdateQuoteThemeUseCase(quoteRepository: QuoteRepository): UpdateQuoteThemeUseCase =
+        UpdateQuoteThemeUseCase(quoteRepository)
+
+    @Provides
+    @Singleton
+    fun provideGetQuoteByIdUseCase(quoteRepository: QuoteRepository): GetQuoteByIdUseCase =
+        GetQuoteByIdUseCase(quoteRepository)
+
+    @Provides
+    @Singleton
+    fun provideGetQuoteCountForBookUseCase(quoteRepository: QuoteRepository): GetQuoteCountForBookUseCase =
+        GetQuoteCountForBookUseCase(quoteRepository)
+
+    @Provides
+    @Singleton
+    fun provideGetTotalQuoteCountUseCase(quoteRepository: QuoteRepository): GetTotalQuoteCountUseCase =
+        GetTotalQuoteCountUseCase(quoteRepository)
 }

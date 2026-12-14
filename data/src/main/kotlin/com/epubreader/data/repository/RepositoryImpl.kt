@@ -462,3 +462,182 @@ class BookmarkRepositoryImpl @Inject constructor(
         }
     }
 }
+
+@Singleton
+class QuoteRepositoryImpl @Inject constructor(
+    private val quoteDao: QuoteDao
+) : QuoteRepository {
+
+    override suspend fun getQuotesForBook(bookId: String): Result<List<Quote>> {
+        return try {
+            val quotes = quoteDao.getQuotesForBook(bookId).first().map { it.toDomain() }
+            Result.Success(quotes)
+        } catch (e: Exception) {
+            Result.Failure(e)
+        }
+    }
+
+    override suspend fun getQuotesForChapter(bookId: String, chapterId: String): Result<List<Quote>> {
+        return try {
+            val quotes = quoteDao.getQuotesForChapter(bookId, chapterId).first().map { it.toDomain() }
+            Result.Success(quotes)
+        } catch (e: Exception) {
+            Result.Failure(e)
+        }
+    }
+
+    override suspend fun getQuoteById(id: String): Result<Quote?> {
+        return try {
+            val quote = quoteDao.getQuoteById(id)?.toDomain()
+            Result.Success(quote)
+        } catch (e: Exception) {
+            Result.Failure(e)
+        }
+    }
+
+    override suspend fun getFavoriteQuotesForBook(bookId: String): Result<List<Quote>> {
+        return try {
+            val quotes = quoteDao.getFavoriteQuotesForBook(bookId).first().map { it.toDomain() }
+            Result.Success(quotes)
+        } catch (e: Exception) {
+            Result.Failure(e)
+        }
+    }
+
+    override suspend fun getQuotesByTag(tag: String): Result<List<Quote>> {
+        return try {
+            val quotes = quoteDao.getQuotesByTag(tag).first().map { it.toDomain() }
+            Result.Success(quotes)
+        } catch (e: Exception) {
+            Result.Failure(e)
+        }
+    }
+
+    override suspend fun getAllFavoriteQuotes(): Result<List<Quote>> {
+        return try {
+            val quotes = quoteDao.getAllFavoriteQuotes().first().map { it.toDomain() }
+            Result.Success(quotes)
+        } catch (e: Exception) {
+            Result.Failure(e)
+        }
+    }
+
+    override suspend fun getAllQuotesPaginated(limit: Int, offset: Int): Result<List<Quote>> {
+        return try {
+            val quotes = quoteDao.getAllQuotesPaginated(limit, offset).first().map { it.toDomain() }
+            Result.Success(quotes)
+        } catch (e: Exception) {
+            Result.Failure(e)
+        }
+    }
+
+    override suspend fun searchQuotes(query: String): Result<List<Quote>> {
+        return try {
+            val quotes = quoteDao.searchQuotes(query).first().map { it.toDomain() }
+            Result.Success(quotes)
+        } catch (e: Exception) {
+            Result.Failure(e)
+        }
+    }
+
+    override suspend fun getBookIdsWithQuotes(): Result<List<String>> {
+        return try {
+            val bookIds = quoteDao.getBookIdsWithQuotes()
+            Result.Success(bookIds)
+        } catch (e: Exception) {
+            Result.Failure(e)
+        }
+    }
+
+    override suspend fun insertQuote(quote: Quote): Result<Unit> {
+        return try {
+            quoteDao.insertQuote(QuoteEntity.fromDomain(quote))
+            Result.Success(Unit)
+        } catch (e: Exception) {
+            Result.Failure(e)
+        }
+    }
+
+    override suspend fun insertQuotes(quotes: List<Quote>): Result<Unit> {
+        return try {
+            quoteDao.insertQuotes(quotes.map { QuoteEntity.fromDomain(it) })
+            Result.Success(Unit)
+        } catch (e: Exception) {
+            Result.Failure(e)
+        }
+    }
+
+    override suspend fun updateQuote(quote: Quote): Result<Unit> {
+        return try {
+            quoteDao.updateQuote(QuoteEntity.fromDomain(quote.copy(updatedAt = kotlinx.datetime.LocalDateTime.now())))
+            Result.Success(Unit)
+        } catch (e: Exception) {
+            Result.Failure(e)
+        }
+    }
+
+    override suspend fun deleteQuote(id: String): Result<Unit> {
+        return try {
+            quoteDao.deleteQuote(id)
+            Result.Success(Unit)
+        } catch (e: Exception) {
+            Result.Failure(e)
+        }
+    }
+
+    override suspend fun deleteQuotesForBook(bookId: String): Result<Unit> {
+        return try {
+            quoteDao.deleteQuotesForBook(bookId)
+            Result.Success(Unit)
+        } catch (e: Exception) {
+            Result.Failure(e)
+        }
+    }
+
+    override suspend fun deleteQuotesForChapter(bookId: String, chapterId: String): Result<Unit> {
+        return try {
+            quoteDao.deleteQuotesForChapter(bookId, chapterId)
+            Result.Success(Unit)
+        } catch (e: Exception) {
+            Result.Failure(e)
+        }
+    }
+
+    override suspend fun getQuoteCountForBook(bookId: String): Result<Int> {
+        return try {
+            val count = quoteDao.getQuoteCountForBook(bookId)
+            Result.Success(count)
+        } catch (e: Exception) {
+            Result.Failure(e)
+        }
+    }
+
+    override suspend fun getTotalQuoteCount(): Result<Int> {
+        return try {
+            val count = quoteDao.getTotalQuoteCount()
+            Result.Success(count)
+        } catch (e: Exception) {
+            Result.Failure(e)
+        }
+    }
+
+    override fun observeQuotesForBook(bookId: String): Flow<List<Quote>> {
+        return quoteDao.getQuotesForBook(bookId).map { it.map { it.toDomain() } }
+    }
+
+    override fun observeQuotesForChapter(bookId: String, chapterId: String): Flow<List<Quote>> {
+        return quoteDao.getQuotesForChapter(bookId, chapterId).map { it.map { it.toDomain() } }
+    }
+
+    override fun observeFavoriteQuotesForBook(bookId: String): Flow<List<Quote>> {
+        return quoteDao.getFavoriteQuotesForBook(bookId).map { it.map { it.toDomain() } }
+    }
+
+    override fun observeAllQuotes(): Flow<List<Quote>> {
+        return quoteDao.getAllQuotesPaginated(Int.MAX_VALUE, 0).map { it.map { it.toDomain() } }
+    }
+
+    override fun observeQuotesByTag(tag: String): Flow<List<Quote>> {
+        return quoteDao.getQuotesByTag(tag).map { it.map { it.toDomain() } }
+    }
+}

@@ -33,6 +33,11 @@ object DataModule {
 
     @Provides
     @Singleton
+    fun provideQuoteRepository(quoteDao: QuoteDao): QuoteRepository =
+        QuoteRepositoryImpl(quoteDao)
+
+    @Provides
+    @Singleton
     fun provideSettingsRepository(settingsDao: SettingsDao): SettingsRepository =
         SettingsRepositoryImpl(settingsDao)
 }
