@@ -53,6 +53,7 @@ sealed interface ToolbarAction {
     data class OnTtsClick : ToolbarAction
     data class OnSearchClick : ToolbarAction
     data class OnAddAnnotationClick : ToolbarAction
+    data class OnSaveQuoteClick : ToolbarAction
 }
 
 @Composable
@@ -121,7 +122,7 @@ fun ReaderToolbar(
                         }
                     },
                     navigationIcon = {
-                        IconButton(onClick = { onBackClick(); haptic.performHaptic(HapticFeedbackType.Click) }) {
+                        IconButton(onClick = { onAction(ToolbarAction.OnBackClick); haptic.performHaptic(HapticFeedbackType.Click) }) {
                             Icon(
                                 imageVector = androidx.compose.material.icons.Icons.Default.ArrowBack,
                                 contentDescription = "Back",
@@ -142,7 +143,7 @@ fun ReaderToolbar(
                                 modifier = Modifier.padding(end = 8.dp)
                             )
 
-                            IconButton(onClick = { onBookmarkClick(); haptic.performHaptic(HapticFeedbackType.Click) }) {
+                            IconButton(onClick = { onAction(ToolbarAction.OnBookmarkClick); haptic.performHaptic(HapticFeedbackType.Click) }) {
                                 Icon(
                                     imageVector = if (isBookmarked)
                                         androidx.compose.material.icons.Icons.Default.Bookmark
@@ -156,7 +157,7 @@ fun ReaderToolbar(
                                 )
                             }
 
-                            IconButton(onClick = { onNightModeClick(); haptic.performHaptic(HapticFeedbackType.Click) }) {
+                            IconButton(onClick = { onAction(ToolbarAction.OnNightModeClick); haptic.performHaptic(HapticFeedbackType.Click) }) {
                                 Icon(
                                     imageVector = if (isNightMode)
                                         androidx.compose.material.icons.Icons.Default.WbSunny
@@ -167,7 +168,7 @@ fun ReaderToolbar(
                                 )
                             }
 
-                            IconButton(onClick = { onChapterListClick(); haptic.performHaptic(HapticFeedbackType.Click) }) {
+                            IconButton(onClick = { onAction(ToolbarAction.OnChapterListClick); haptic.performHaptic(HapticFeedbackType.Click) }) {
                                 Icon(
                                     imageVector = androidx.compose.material.icons.Icons.Default.MenuBook,
                                     contentDescription = "Chapter list",
@@ -175,7 +176,7 @@ fun ReaderToolbar(
                                 )
                             }
 
-                            IconButton(onClick = { onSettingsClick(); haptic.performHaptic(HapticFeedbackType.Click) }) {
+                            IconButton(onClick = { onAction(ToolbarAction.OnSettingsClick); haptic.performHaptic(HapticFeedbackType.Click) }) {
                                 Icon(
                                     imageVector = androidx.compose.material.icons.Icons.Default.Settings,
                                     contentDescription = "Settings",
@@ -216,22 +217,27 @@ fun ReaderToolbar(
                     DropdownMenuItem(
                         text = { Text("Add annotation") },
                         leadingIcon = { Icon(androidx.compose.material.icons.Icons.Default.EditNote, contentDescription = null) },
-                        onClick = { onAddAnnotationClick(); overflowExpanded = false; haptic.performHaptic(HapticFeedbackType.Click) }
+                        onClick = { onAction(ToolbarAction.OnAddAnnotationClick); overflowExpanded = false; haptic.performHaptic(HapticFeedbackType.Click) }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Save Quote") },
+                        leadingIcon = { Icon(androidx.compose.material.icons.Icons.Default.FormatQuote, contentDescription = null) },
+                        onClick = { onAction(ToolbarAction.OnSaveQuoteClick); overflowExpanded = false; haptic.performHaptic(HapticFeedbackType.Click) }
                     )
                     DropdownMenuItem(
                         text = { Text("Share") },
                         leadingIcon = { Icon(androidx.compose.material.icons.Icons.Default.Share, contentDescription = null) },
-                        onClick = { onShareClick(); overflowExpanded = false; haptic.performHaptic(HapticFeedbackType.Click) }
+                        onClick = { onAction(ToolbarAction.OnShareClick); overflowExpanded = false; haptic.performHaptic(HapticFeedbackType.Click) }
                     )
                     DropdownMenuItem(
                         text = { Text("Read aloud (TTS)") },
                         leadingIcon = { Icon(androidx.compose.material.icons.Icons.Default.TextToSpeech, contentDescription = null) },
-                        onClick = { onTtsClick(); overflowExpanded = false; haptic.performHaptic(HapticFeedbackType.Click) }
+                        onClick = { onAction(ToolbarAction.OnTtsClick); overflowExpanded = false; haptic.performHaptic(HapticFeedbackType.Click) }
                     )
                     DropdownMenuItem(
                         text = { Text("Search in book") },
                         leadingIcon = { Icon(androidx.compose.material.icons.Icons.Default.Search, contentDescription = null) },
-                        onClick = { onSearchClick(); overflowExpanded = false; haptic.performHaptic(HapticFeedbackType.Click) }
+                        onClick = { onAction(ToolbarAction.OnSearchClick); overflowExpanded = false; haptic.performHaptic(HapticFeedbackType.Click) }
                     )
                 }
             }

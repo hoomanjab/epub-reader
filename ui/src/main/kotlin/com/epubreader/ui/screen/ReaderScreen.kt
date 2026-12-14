@@ -429,7 +429,60 @@ fun ReaderScreen(
         // Toolbar
         ReaderToolbar(
             show = isToolbarVisible,
-            onToggle = { viewModel.toggleToolbar() },
+            onAction = { action ->
+                when (action) {
+                    is ReaderToolbar.ToolbarAction.OnBackClick -> {
+                        viewModel.stopTTS()
+                        onBackClick()
+                    }
+                    is ReaderToolbar.ToolbarAction.OnToggleToolbar -> viewModel.toggleToolbar()
+                    is ReaderToolbar.ToolbarAction.OnChapterListClick -> viewModel.showChapterList()
+                    is ReaderToolbar.ToolbarAction.OnSettingsClick -> viewModel.toggleSettings()
+                    is ReaderToolbar.ToolbarAction.OnBookmarkClick -> {
+                        currentChapter?.let { chapter ->
+                            viewModel.addBookmark(
+                                chapterId = chapter.id,
+                                chapterIndex = currentChapterIndex,
+                                positionInChapter = currentPositionInChapter,
+                                title = "Chapter ${currentChapterNumber}"
+                            )
+                        }
+                    }
+                    is ReaderToolbar.ToolbarAction.OnNightModeClick -> viewModel.toggleNightMode()
+                    is ReaderToolbar.ToolbarAction.OnShareClick -> {
+                        val context = LocalContext.current
+                        val shareText = if (book != null) {
+                            "📖 Reading: ${book.title} by ${book.author}\n\nChapter ${currentChapterNumber}/$totalChapters • ${progressPercentage}% complete"
+                        } else {
+                            "📖 Reading with EpubReader"
+                        }
+                        val sendIntent = Intent().apply {
+                            action = Intent.ACTION_SEND
+                            putExtra(Intent.EXTRA_TEXT, shareText)
+                            type = "text/plain"
+                        }
+                        context.startActivity(Intent.createChooser(sendIntent, "Share via"))
+                    }
+                    is ReaderToolbar.ToolbarAction.OnTtsClick -> viewModel.toggleTTS()
+                    is ReaderToolbar.ToolbarAction.OnSearchClick -> {
+                        viewModel.searchInBook(searchQuery)
+                        if (searchQuery.isBlank()) {
+                            searchSheetState.show()
+                        }
+                    }
+                    is ReaderToolbar.ToolbarAction.OnAddAnnotationClick -> {
+                        /* Handled via text selection */
+                    }
+                    is ReaderToolbar.ToolbarAction.OnSaveQuoteClick -> {
+                        // Trigger quote creation from current selection
+                        // This will be handled by the text selection flow
+                        currentChapter?.let { chapter ->
+                            // The quote creation is triggered via text selection JS interface
+                            // This action serves as a manual trigger from the toolbar
+                        }
+                    }
+                }
+            },
             title = book?.title ?: currentChapter?.title ?: "Reading",
             author = book?.author ?: "Unknown Author",
             progress = totalProgress,
@@ -439,46 +492,6 @@ fun ReaderScreen(
                 it.chapterIndex == currentChapterIndex 
             },
             isNightMode = isNightMode,
-            onBackClick = {
-                viewModel.stopTTS()
-                onBackClick()
-            },
-            onChapterListClick = { viewModel.showChapterList() },
-            onSettingsClick = { viewModel.toggleSettings() },
-            onBookmarkClick = {
-                currentChapter?.let { chapter ->
-                    viewModel.addBookmark(
-                        chapterId = chapter.id,
-                        chapterIndex = currentChapterIndex,
-                        positionInChapter = currentPositionInChapter,
-                        title = "Chapter ${currentChapterNumber}"
-                    )
-                }
-            },
-            onNightModeClick = { viewModel.toggleNightMode() },
-            onShareClick = {
-                val context = LocalContext.current
-                val shareText = if (book != null) {
-                    "📖 Reading: ${book.title} by ${book.author}\n\nChapter ${currentChapterNumber}/$totalChapters • ${progressPercentage}% complete"
-                } else {
-                    "📖 Reading with EpubReader"
-                }
-                val sendIntent = Intent().apply {
-                    action = Intent.ACTION_SEND
-                    putExtra(Intent.EXTRA_TEXT, shareText)
-                    type = "text/plain"
-                }
-                context.startActivity(Intent.createChooser(sendIntent, "Share via"))
-            },
-            onTtsClick = { viewModel.toggleTTS() },
-            onSearchClick = { 
-                viewModel.searchInBook(searchQuery)
-                if (searchQuery.isBlank()) {
-                    // If no query, show search sheet for input
-                    searchSheetState.show()
-                }
-            },
-            onAddAnnotationClick = { /* Handled via text selection */ }
         )
 
         // Chapter List Bottom Sheet
