@@ -1231,7 +1231,6 @@ fun formatRelativeTime(time: kotlinx.datetime.LocalDateTime): String {
 
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.unit.Dp
 import android.content.Context
 import kotlinx.datetime.Duration
 import com.epubreader.core.domain.AnnotationColor

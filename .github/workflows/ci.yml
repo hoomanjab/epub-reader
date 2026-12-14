@@ -114,6 +114,7 @@ jobs:
         with:
           api-level: ${{ env.ANDROID_SDK_VERSION }}
           force-avd-creation: false
+          arch: arm64
           emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect
           script: ./gradlew connectedAndroidTest --no-daemon --stacktrace
 
