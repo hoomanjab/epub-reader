@@ -41,10 +41,24 @@ import androidx.compose.foundation.haptics.performHaptic
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 
+/** Consolidated toolbar actions for cleaner API */
+sealed interface ToolbarAction {
+    data class OnBackClick : ToolbarAction
+    data class OnToggleToolbar : ToolbarAction
+    data class OnChapterListClick : ToolbarAction
+    data class OnSettingsClick : ToolbarAction
+    data class OnBookmarkClick : ToolbarAction
+    data class OnNightModeClick : ToolbarAction
+    data class OnShareClick : ToolbarAction
+    data class OnTtsClick : ToolbarAction
+    data class OnSearchClick : ToolbarAction
+    data class OnAddAnnotationClick : ToolbarAction
+}
+
 @Composable
 fun ReaderToolbar(
     show: Boolean,
-    onToggle: () -> Unit,
+    onAction: (ToolbarAction) -> Unit,
     title: String,
     author: String,
     progress: Float = 0f,
@@ -52,22 +66,13 @@ fun ReaderToolbar(
     totalChapters: Int = 1,
     isBookmarked: Boolean = false,
     isNightMode: Boolean = false,
-    onBackClick: () -> Unit,
-    onChapterListClick: () -> Unit,
-    onSettingsClick: () -> Unit,
-    onBookmarkClick: () -> Unit,
-    onNightModeClick: () -> Unit,
-    onShareClick: () -> Unit = {},
-    onTtsClick: () -> Unit = {},
-    onSearchClick: () -> Unit = {},
-    onAddAnnotationClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
     var overflowExpanded by remember { mutableStateOf(false) }
 
     val click = {
-        onToggle()
+        onAction(ToolbarAction.OnToggleToolbar)
         haptic.performHaptic(HapticFeedbackType.Click)
     }
 

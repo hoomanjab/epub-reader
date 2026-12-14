@@ -89,7 +89,10 @@ class MainActivity : AppCompatActivity() {
         return when (appTheme) {
             AppTheme.Light -> com.epubreader.ui.theme.AppTheme.Light
             AppTheme.Dark -> com.epubreader.ui.theme.AppTheme.Dark
+            AppTheme.Sepia -> com.epubreader.ui.theme.AppTheme.Sepia
             AppTheme.System -> com.epubreader.ui.theme.AppTheme.System
+            AppTheme.Custom -> com.epubreader.ui.theme.AppTheme.System // Custom handled in reader
+            AppTheme.Dynamic -> com.epubreader.ui.theme.AppTheme.System
         }
     }
 }
