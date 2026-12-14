@@ -15,10 +15,3 @@ allprojects {
 tasks.register("clean", Delete::class) {
     delete(rootProject.buildDir)
 }
-        }
-        txt {
-            enabled = true
-            destination = file("$buildDir/reports/detekt/detekt.txt")
-        }
-    }
-}
