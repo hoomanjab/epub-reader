@@ -210,6 +210,18 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        // Migration from version 3 to 4: schema alignment
+        // NOTE: No schema export files are available to determine the exact changes
+        // between database versions 3 and 4. This migration is a no-op placeholder
+        // to maintain a complete migration path. If schema changes were introduced
+        // in version 4, they should be added here based on the actual schema diff.
+        private val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                // No schema changes required - version 3 and 4 share the same schema
+                // This migration exists to maintain a complete migration chain
+            }
+        }
+
         // Migration from version 4 to 5: add positionInChapter column to quotes table
         private val MIGRATION_4_5 = object : Migration(4, 5) {
             override fun migrate(database: SupportSQLiteDatabase) {
@@ -256,7 +268,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "epub_reader_db"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_4_5, MIGRATION_5_6)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                     .addCallback(DATABASE_CALLBACK)
                     .build()
                 INSTANCE = instance

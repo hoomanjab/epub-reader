@@ -30,7 +30,6 @@ kotlinxDatetime = "0.5.0"
 
 coil = "2.6.0"
 okhttp = "4.12.0"
-xmlpull = "1.1.3.1"
 
 junit = "4.13.2"
 truth = "1.1.5"
@@ -51,7 +50,7 @@ androidx-window = { group = "androidx.window", name = "window", version.ref = "a
 compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "composeBom" }
 compose-ui = { group = "androidx.compose.ui", name = "ui" }
 compose-material3 = { group = "androidx.compose.material3", name = "material3" }
-compose-material3-adaptive = { group = "androidx.compose.material3", name = "material3-adaptive", version.ref = "composeBom" }
+compose-material3-adaptive = { group = "androidx.compose.material3", name = "material3-adaptive", version = "1.0.0" }
 compose-animation = { group = "androidx.compose.animation", name = "animation" }
 compose-runtime = { group = "androidx.compose.runtime", name = "runtime" }
 compose-foundation = { group = "androidx.compose.foundation", name = "foundation" }
@@ -87,9 +86,6 @@ coil-compose = { group = "io.coil-kt", name = "coil-compose", version.ref = "coi
 
 # OkHttp
 okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }
-
-# XML parsing
-xmlpull = { group = "org.xmlpull", name = "xmlpull", version.ref = "xmlpull" }
 
 # Testing
 junit = { group = "junit", name = "junit", version.ref = "junit" }

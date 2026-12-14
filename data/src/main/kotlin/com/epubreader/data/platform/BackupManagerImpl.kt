@@ -1,7 +1,9 @@
-package com.epubreader.core.platform
+package com.epubreader.data.platform
 
 import android.content.Context
 import com.epubreader.core.domain.*
+import com.epubreader.core.platform.BackupManager
+import com.epubreader.core.platform.FileManager
 import com.epubreader.core.util.Result
 import com.epubreader.data.db.AppDatabase
 import kotlinx.coroutines.Dispatchers

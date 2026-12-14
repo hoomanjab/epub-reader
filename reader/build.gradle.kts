@@ -39,7 +39,4 @@ dependencies {
     // Hilt
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
-
-    // XML parsing
-    implementation(libs.xmlpull)
 }

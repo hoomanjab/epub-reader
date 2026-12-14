@@ -3,10 +3,10 @@ package com.epubreader.data.di
 import android.content.Context
 import com.epubreader.core.domain.*
 import com.epubreader.core.platform.BackupManager
-import com.epubreader.core.platform.BackupManagerImpl
 import com.epubreader.core.platform.FileManager
 import com.epubreader.core.platform.FileManagerImpl
 import com.epubreader.data.db.AppDatabase
+import com.epubreader.data.platform.BackupManagerImpl
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
