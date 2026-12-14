@@ -263,6 +263,9 @@ app/keystore.properties
 *.epub
 sample-epubs/
 
+# Backup state (generated)
+.backup_state/
+
 # Screenshots (add to docs/ or .github/ instead)
 *.png
 *.jpg
