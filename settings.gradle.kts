@@ -2,6 +2,7 @@ pluginManagement {
     repositories {
         gradlePluginPortal()
         mavenCentral()
+        google()
         maven {
             url = uri("https://dl.google.com/dl/android/maven2/")
         }
