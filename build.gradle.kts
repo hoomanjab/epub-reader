@@ -5,6 +5,8 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization") version "1.9.20" apply false
     id("com.google.dagger.hilt.android") version "2.51" apply false
     id("com.google.devtools.ksp") version "1.9.20-1.0.13" apply false
+    id("org.jlleitschuh.gradle.ktlint") version "12.2.0" apply false
+    id("io.gitlab.arturbosch.detekt") version "1.23.6" apply false
 }
 
 allprojects {
@@ -18,7 +20,7 @@ tasks.register("clean", Delete::class) {
 
 // Configure ktlint
 ktlint {
-    version.set("1.2.1")
+    version.set(libs.ktlint.get())
     android.set(true)
     ktlintIde.set("\n")
     outputToConsole.set(true)
@@ -35,7 +37,7 @@ ktlint {
 
 // Configure detekt
 detekt {
-    toolVersion = "1.23.6"
+    toolVersion = libs.detekt.get()
     config = files("$projectDir/config/detekt/detekt.yml")
     baseline = file("$projectDir/config/detekt/baseline.xml")
     buildUponDefaultConfig = true
