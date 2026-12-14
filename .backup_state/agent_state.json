@@ -2,7 +2,7 @@
   "current_step": null,
   "completed_steps": [],
   "pending_steps": [],
-  "last_snapshot_id": "auto_20261214_132256_cc4a9fbc",
+  "last_snapshot_id": "auto_20261214_133322_8c14bcbf",
   "project_context": {},
   "agent_messages": [
     {
@@ -1466,6 +1466,66 @@
         "snapshot_id": "auto_20261214_132256_cc4a9fbc",
         "step": "Auto-snapshot #120 (interval)",
         "message": "🤖 Auto-snapshot created: auto_20261214_132256_cc4a9fbc",
+        "trigger": "interval"
+      }
+    },
+    {
+      "from": "auto_backup",
+      "to": "main_agent",
+      "type": "auto_snapshot_created",
+      "timestamp": "2026-12-14T13:25:06.197274",
+      "payload": {
+        "snapshot_id": "auto_20261214_132500_0b8d18e8",
+        "step": "Auto-snapshot #121 (interval)",
+        "message": "🤖 Auto-snapshot created: auto_20261214_132500_0b8d18e8",
+        "trigger": "interval"
+      }
+    },
+    {
+      "from": "auto_backup",
+      "to": "main_agent",
+      "type": "auto_snapshot_created",
+      "timestamp": "2026-12-14T13:27:10.569396",
+      "payload": {
+        "snapshot_id": "auto_20261214_132706_e07d5380",
+        "step": "Auto-snapshot #122 (interval)",
+        "message": "🤖 Auto-snapshot created: auto_20261214_132706_e07d5380",
+        "trigger": "interval"
+      }
+    },
+    {
+      "from": "auto_backup",
+      "to": "main_agent",
+      "type": "auto_snapshot_created",
+      "timestamp": "2026-12-14T13:29:16.359864",
+      "payload": {
+        "snapshot_id": "auto_20261214_132910_82d76a4a",
+        "step": "Auto-snapshot #123 (interval)",
+        "message": "🤖 Auto-snapshot created: auto_20261214_132910_82d76a4a",
+        "trigger": "interval"
+      }
+    },
+    {
+      "from": "auto_backup",
+      "to": "main_agent",
+      "type": "auto_snapshot_created",
+      "timestamp": "2026-12-14T13:31:22.812156",
+      "payload": {
+        "snapshot_id": "auto_20261214_133116_4e4cb4aa",
+        "step": "Auto-snapshot #124 (interval)",
+        "message": "🤖 Auto-snapshot created: auto_20261214_133116_4e4cb4aa",
+        "trigger": "interval"
+      }
+    },
+    {
+      "from": "auto_backup",
+      "to": "main_agent",
+      "type": "auto_snapshot_created",
+      "timestamp": "2026-12-14T13:33:28.623282",
+      "payload": {
+        "snapshot_id": "auto_20261214_133322_8c14bcbf",
+        "step": "Auto-snapshot #125 (interval)",
+        "message": "🤖 Auto-snapshot created: auto_20261214_133322_8c14bcbf",
         "trigger": "interval"
       }
     }
