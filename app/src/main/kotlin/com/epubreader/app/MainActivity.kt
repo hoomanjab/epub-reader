@@ -1,14 +1,14 @@
 package com.epubreader.app
 
 import android.content.Intent
-import android.content.pm.ActivityInfo
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
-import androidx.appcompat.app.AppCompatActivity
+import androidx.activity.ComponentActivity
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.ComposeView
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.lifecycleScope
@@ -16,11 +16,10 @@ import com.epubreader.core.domain.AppTheme
 import com.epubreader.ui.navigation.AppNavHost
 import com.epubreader.ui.theme.EpubReaderTheme
 import dagger.hilt.android.AndroidEntryPoint
-import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 
 @AndroidEntryPoint
-class MainActivity : AppCompatActivity() {
+class MainActivity : ComponentActivity() {
 
     private val settingsViewModel: com.epubreader.settings.viewmodel.SettingsViewModel by viewModels()
 
@@ -38,7 +37,7 @@ class MainActivity : AppCompatActivity() {
         composeView.setViewCompositionStrategy(androidx.compose.ui.platform.ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
 
         composeView.setContent {
-            val appSettings by settingsViewModel.appSettings.collectAsStateWithLifecycle()
+            val appSettings by settingsViewModel.appSettings.collectAsState()
 
             EpubReaderTheme(theme = convertAppTheme(appSettings.theme)) {
                 AppNavHost()
