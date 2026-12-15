@@ -78,7 +78,7 @@
             android:fillAlpha="0.7"
             android:pathData="M10,24 L48,24 L48,27 L10,27 Z"/>
         <path
-            android:fillColor "#64748B"
+            android:fillColor="#64748B"
             android:fillAlpha="0.7"
             android:pathData="M10,30 L52,30 L52,33 L10,33 Z"/>
         <path
