@@ -63,7 +63,7 @@ import com.epubreader.reader.viewmodel.ReaderViewModel
 import com.epubreader.ui.component.BookCoverCard
 import com.epubreader.ui.theme.EpubReaderTheme
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dagger.hilt.android.lifecycle.hiltViewModel
+import androidx.hilt.navigation.compose.hiltViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
