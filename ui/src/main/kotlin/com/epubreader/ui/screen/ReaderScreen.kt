@@ -104,7 +104,7 @@ import com.epubreader.ui.theme.ColorScheme
 import com.epubreader.ui.theme.EpubReaderTheme
 import com.epubreader.ui.theme.motion.ReaderMotion
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dagger.hilt.android.lifecycle.hiltViewModel
+import androidx.hilt.navigation.compose.hiltViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collect
