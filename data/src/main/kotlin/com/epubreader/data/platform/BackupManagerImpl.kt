@@ -144,20 +144,10 @@ class BackupManagerImpl @Inject constructor(
             tempDir.mkdirs()
 
             try {
-                ZipInputStream(FileInputStream(backupFile)).use { zipIn ->
-                    var entry: ZipEntry? = zipIn.nextEntry
-                    while (entry != null) {
-                        val entryName = entry.name
-                        val outputFile = File(tempDir, entryName)
-                        outputFile.parentFile?.mkdirs()
-
-                        if (!entry.isDirectory) {
-                            FileOutputStream(outputFile).use { out ->
-                                zipIn.copyTo(out)
-                            }
-                        }
-                        entry = zipIn.nextEntry
-                    }
+                // Validate and extract ZIP entries safely (Zip Slip protection)
+                val extractedEntries = safeExtractZip(backupFile, tempDir)
+                if (extractedEntries is Result.Failure) {
+                    return@withContext Result.Failure(extractedEntries.exception)
                 }
 
                 val dbFile = File(tempDir, "database/epub_reader_db")
@@ -166,6 +156,9 @@ class BackupManagerImpl @Inject constructor(
                     val targetDb = context.getDatabasePath("epub_reader_db")
                     targetDb.parentFile?.mkdirs()
                     dbFile.copyTo(targetDb, overwrite = true)
+                    // Reinitialize database instance after replacing the file
+                    AppDatabase.resetInstance()
+                    AppDatabase.getDatabase(context.applicationContext)
                 }
 
                 val coversDir = File(tempDir, "covers")
@@ -196,6 +189,62 @@ class BackupManagerImpl @Inject constructor(
             } finally {
                 tempDir.deleteRecursively()
             }
+        } catch (e: Exception) {
+            Result.Failure(e)
+        }
+    }
+
+    /**
+     * Safely extracts a ZIP archive with Zip Slip protection.
+     * Validates that all entry paths resolve within the target directory,
+     * rejects absolute paths and traversal sequences, and handles duplicates.
+     */
+    internal fun safeExtractZip(zipFile: File, targetDir: File): Result<Unit> = withContext(Dispatchers.IO) {
+        try {
+            val canonicalTargetDir = targetDir.canonicalFile
+            ZipInputStream(FileInputStream(zipFile)).use { zipIn ->
+                var entry: ZipEntry? = zipIn.nextEntry
+                val processedEntries = mutableSetOf<String>()
+                while (entry != null) {
+                    val entryName = entry.name
+
+                    // Reject absolute paths
+                    if (entryName.isAbsolute()) {
+                        return@use Result.Failure(IllegalArgumentException("Rejected absolute ZIP entry path: $entryName"))
+                    }
+
+                    // Reject path traversal sequences
+                    val normalizedName = entryName.replace("\\", "/")
+                    if (normalizedName.startsWith("../") || normalizedName.contains("/../") || normalizedName.endsWith("/..")) {
+                        return@use Result.Failure(IllegalArgumentException("Rejected path traversal in ZIP entry: $entryName"))
+                    }
+
+                    // Reject duplicate entries
+                    if (!processedEntries.add(entryName)) {
+                        return@use Result.Failure(IllegalArgumentException("Duplicate ZIP entry: $entryName"))
+                    }
+
+                    val outputFile = File(canonicalTargetDir, entryName)
+                    val canonicalOutputFile = outputFile.canonicalFile
+
+                    // Validate canonical path is within target directory
+                    if (!canonicalOutputFile.path.startsWith(canonicalTargetDir.path + File.separator)
+                        && canonicalOutputFile.path != canonicalTargetDir.path) {
+                        return@use Result.Failure(IllegalArgumentException("ZIP entry escapes target directory: $entryName"))
+                    }
+
+                    if (entry.isDirectory) {
+                        outputFile.mkdirs()
+                    } else {
+                        outputFile.parentFile?.mkdirs()
+                        FileOutputStream(outputFile).use { out ->
+                            zipIn.copyTo(out)
+                        }
+                    }
+                    entry = zipIn.nextEntry
+                }
+            }
+            Result.Success(Unit)
         } catch (e: Exception) {
             Result.Failure(e)
         }

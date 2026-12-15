@@ -70,12 +70,11 @@ dependencies {
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
     implementation(libs.compose.material3)
-    implementation(libs.compose.material3.adaptive)
     implementation(libs.compose.animation)
     implementation(libs.compose.runtime)
     implementation(libs.compose.foundation)
     implementation(libs.compose.ui.graphics)
-    implementation(libs.compose.ui.tool.preview)
+    implementation(libs.compose.ui.tooling)
 
     // Navigation
     implementation(libs.navigation.compose)
@@ -122,7 +121,6 @@ dependencies {
     androidTestImplementation(libs.compose.ui.test.junit4)
     androidTestImplementation(libs.compose.ui.test.manifest)
     debugImplementation(libs.compose.ui.tooling)
-    debugImplementation(libs.compose.ui.tool.preview)
 }
 
 ksp {
