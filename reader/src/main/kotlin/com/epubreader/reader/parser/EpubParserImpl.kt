@@ -24,12 +24,14 @@ import kotlinx.coroutines.Dispatchers
 @Singleton
 class EpubParserImpl @Inject constructor() : EpubParser {
 
-    // Security limits
-    private const val MAX_DECOMPRESSED_SIZE = 50L * 1024 * 1024 // 50 MB per file
-    private const val MAX_TOTAL_DECOMPRESSED_SIZE = 500L * 1024 * 1024 // 500 MB total
-    private const val MAX_COMPRESSION_RATIO = 100L // Max 100:1 compression ratio
-    private const val MAX_FILE_COUNT = 5000 // Max 5000 entries in EPUB
-    private const val MAX_PATH_DEPTH = 50 // Max directory depth
+    private companion object {
+        // Security limits
+        const val MAX_DECOMPRESSED_SIZE = 50L * 1024 * 1024 // 50 MB per file
+        const val MAX_TOTAL_DECOMPRESSED_SIZE = 500L * 1024 * 1024 // 500 MB total
+        const val MAX_COMPRESSION_RATIO = 100L // Max 100:1 compression ratio
+        const val MAX_FILE_COUNT = 5000 // Max 5000 entries in EPUB
+        const val MAX_PATH_DEPTH = 50 // Max directory depth
+    }
 
     // LRU cache for parsed EPUBs (max 10 entries)
     private val parseCache = object : LinkedHashMap<String, ParsedEpub>(16, 0.75f, true) {

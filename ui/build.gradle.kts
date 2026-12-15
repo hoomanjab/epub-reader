@@ -47,6 +47,7 @@ dependencies {
 
     // Navigation
     implementation(libs.navigation.compose)
+    implementation(libs.hilt.navigation.compose)
 
     // Coil
     implementation(libs.coil.compose)

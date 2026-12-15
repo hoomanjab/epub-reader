@@ -18,10 +18,11 @@ material3 = "1.2.1"
 material3Experimental = "1.0.0-alpha16"
 
 navigation = "2.8.0"
+androidxHiltNavigationCompose = "1.2.0"
 
 room = "2.6.1"
 
-hilt = "2.51"
+hilt = "2.51.1"
 ksp = "1.9.20-1.0.14"
 
 kotlinxCoroutines = "1.8.0"
@@ -60,6 +61,7 @@ compose-ui-test-manifest = { group = "androidx.compose.ui", name = "ui-test-mani
 
 # Navigation
 navigation-compose = { group = "androidx.navigation", name = "navigation-compose", version.ref = "navigation" }
+hilt-navigation-compose = { group = "androidx.hilt", name = "hilt-navigation-compose", version.ref = "androidxHiltNavigationCompose" }
 navigation-fragment = { group = "androidx.navigation", name = "navigation-fragment-ktx", version.ref = "navigation" }
 
 # Room

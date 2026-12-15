@@ -290,7 +290,7 @@ class ReaderViewModel @Inject constructor(
     fun updateProgress(positionInChapter: Float? = null) {
         _book.value?.let { book ->
             val chapterIndex = _currentChapterIndex.value
-            val posInChapter = positionInChapter ?? _currentPositionInChapter.value
+            val posInChapter = positionInChapter ?: _currentPositionInChapter.value
             _currentPositionInChapter.value = posInChapter
             
             // Calculate total progress based on chapters read
